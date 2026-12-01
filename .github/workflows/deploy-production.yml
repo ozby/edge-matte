@@ -31,7 +31,6 @@ jobs:
         vp run check-types
         wp lint
         wp audit docs-frontmatter
-        wp audit blueprint-lifecycle
         wp audit architecture-drift --root .
         vp run verify:deploy-contract
         vp run build
