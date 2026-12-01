@@ -36,9 +36,14 @@ void test("architecture contract and active docs stay aligned with live runtime 
   const contractRaw = read("docs/architecture.contract.json");
   const contract = JSON.parse(contractRaw) as {
     rules?: Array<{ id: string; mustContain: string[] }>;
+    blueprintPolicy?: { blueprintGlobs?: string[] };
   };
 
   assert.doesNotMatch(contractRaw, /segment-tmp/u);
+  assert.deepEqual(contract.blueprintPolicy?.blueprintGlobs, [
+    "blueprints/*/*.md",
+    "blueprints/*/*/_overview.md",
+  ]);
   assert.ok(
     contract.rules?.some(
       (rule) => rule.id === "production-domain" && rule.mustContain.includes("edge-matte.ozby.dev"),
