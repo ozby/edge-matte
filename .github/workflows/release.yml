@@ -129,9 +129,10 @@ jobs:
         vp run --filter @edge-matte/e2e e2e:run -- --suite upload-delete-contract
         vp run --filter @edge-matte/e2e e2e:run -- --suite smoke
         vp run --filter @edge-matte/e2e e2e:run -- --suite upload-delete
+      deploy_command: |
         bash infra/src/deploy/verify-cloudflare-deploy-creds.sh
         if [[ -n "${CF_ACCESS_CLIENT_ID:-}" || -n "${CF_ACCESS_CLIENT_SECRET:-}" ]]; then [[ -n "${CF_ACCESS_CLIENT_ID:-}" && -n "${CF_ACCESS_CLIENT_SECRET:-}" ]]; fi
-      deploy_command: bun infra/src/deploy/deploy-production.ts --skip-smoke
+        bun infra/src/deploy/deploy-production.ts --skip-smoke
       smoke_command: |
         bash infra/src/deploy/wait-for-http.sh "https://edge-matte.ozby.dev/health" 24 5
         bash infra/src/deploy/wait-for-http.sh "https://edge-matte.ozby.dev/" 12 5
