@@ -21,7 +21,12 @@ const previewBlobUrl = (state: UiPhase): string | null =>
 
 const parseResultPageId = (path = window.location.pathname): string | null => {
   const match = /^\/r\/([^/]+)$/u.exec(path);
-  return match ? decodeURIComponent(match[1]) : null;
+  if (!match) return null;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return match[1];
+  }
 };
 
 const replaceBrowserPath = (path: string): void => {
@@ -59,6 +64,10 @@ const buildApp = (ui: UiElements): AppController => {
   let selectedFile: File | null = null;
   let deleteToken: string | null = null;
 
+  let deleting = false;
+  let copyGeneration = 0;
+  let copyResetTimer: number | null = null;
+
   const syncUi = (): void => {
     renderUi(ui, state);
     const canRetrySubmit =
@@ -69,7 +78,7 @@ const buildApp = (ui: UiElements): AppController => {
       !security.isPending() &&
       !security.isUnavailable() &&
       !security.getToken();
-    if (disableForSecurity) {
+    if (disableForSecurity || (state.phase === "error" && !selectedFile) || deleting) {
       ui.submitButton.disabled = true;
     }
   };
@@ -224,7 +233,10 @@ const buildApp = (ui: UiElements): AppController => {
   };
 
   const confirmDelete = async (): Promise<void> => {
-    if (state.phase !== "confirm-delete" || !deleteToken) return;
+    if (deleting || state.phase !== "confirm-delete" || !deleteToken) return;
+    deleting = true;
+    ui.confirmDeleteButton.disabled = true;
+    ui.cancelDeleteButton.disabled = true;
     try {
       await deleteJob(state.job.id, deleteToken);
       security.reset();
@@ -239,12 +251,21 @@ const buildApp = (ui: UiElements): AppController => {
         message: error instanceof Error ? error.message : errorCodeToMessage(null),
         recoverable: false,
       });
+    } finally {
+      deleting = false;
+      ui.confirmDeleteButton.disabled = false;
+      ui.cancelDeleteButton.disabled = false;
     }
   };
 
   const reset = (): void => {
     selectedFile = null;
     deleteToken = null;
+    copyGeneration += 1;
+    if (copyResetTimer !== null) {
+      window.clearTimeout(copyResetTimer);
+      copyResetTimer = null;
+    }
     security.reset();
     ui.fileInput.value = "";
     replaceBrowserPath("/");
@@ -253,10 +274,21 @@ const buildApp = (ui: UiElements): AppController => {
 
   const copyResultUrl = async (): Promise<void> => {
     if (state.phase !== "ready" && state.phase !== "confirm-delete") return;
-    await navigator.clipboard.writeText(state.job.resultUrl);
+    const generation = ++copyGeneration;
+    try {
+      await navigator.clipboard.writeText(state.job.resultUrl);
+    } catch {
+      return;
+    }
+    if (generation !== copyGeneration) return;
+    if (copyResetTimer !== null) {
+      window.clearTimeout(copyResetTimer);
+    }
     ui.copyButton.textContent = "Copied!";
-    window.setTimeout(() => {
+    copyResetTimer = window.setTimeout(() => {
+      if (generation !== copyGeneration) return;
       ui.copyButton.textContent = "Copy URL";
+      copyResetTimer = null;
     }, 1500);
   };
 

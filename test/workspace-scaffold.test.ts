@@ -121,3 +121,10 @@ test(".prettierignore protects AGENTS.md and blueprints from formatter digest dr
     ".prettierignore must exclude blueprints/ so vp fmt never mutates sealed review artifacts",
   );
 });
+
+test("client and worker share the cf-turnstile-response multipart field name", () => {
+  const clientApi = readText("apps/client/src/api.ts");
+  const workerGuard = readText("apps/workers/src/adapters/hono/abuse-guard.ts");
+  assert.match(clientApi, /"cf-turnstile-response"/u);
+  assert.match(workerGuard, /"cf-turnstile-response"/u);
+});

@@ -65,7 +65,7 @@
   },
   "devDependencies": {
     "@changesets/cli": "^2.29.5",
-    "@playwright/test": "^1.65.2",
+    "@playwright/test": "1.65.1",
     "@secretlint/secretlint-rule-preset-recommend": "^9.3.0",
     "@stryker-mutator/core": "catalog:",
     "@stryker-mutator/typescript-checker": "catalog:",

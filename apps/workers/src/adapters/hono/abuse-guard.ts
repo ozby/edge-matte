@@ -1,9 +1,20 @@
 import { AppError, invalidRequestError } from "#core/errors";
-import type { MiddlewareHandler } from "hono";
+import type { Context, MiddlewareHandler } from "hono";
 
 export const TURNSTILE_TOKEN_FIELD = "cf-turnstile-response";
+export type HonoAppVariables = {
+  parsedFormData?: FormData;
+};
 const DEFAULT_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 const DEFAULT_TIMEOUT_MS = 3_000;
+
+export const parseFormDataOrThrow = async (c: Context): Promise<FormData> => {
+  try {
+    return await c.req.formData();
+  } catch {
+    throw invalidRequestError();
+  }
+};
 
 export type TurnstileSecurityConfig = {
   siteKey?: string | null;
@@ -105,7 +116,8 @@ export const createTurnstileAbuseGuard = ({
   }
 
   return async (c, next) => {
-    const body = await c.req.raw.clone().formData();
+    const body = await parseFormDataOrThrow(c);
+    c.set("parsedFormData", body);
     const token = body.get(TURNSTILE_TOKEN_FIELD);
     if (typeof token !== "string" || token.length === 0) {
       throw invalidRequestError();

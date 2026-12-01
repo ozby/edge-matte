@@ -49,8 +49,8 @@ importers:
         specifier: ^2.29.5
         version: 2.31.0(@types/node@24.12.4)
       '@playwright/test':
-        specifier: ^1.65.2
-        version: 1.65.2
+        specifier: 1.65.1
+        version: 1.65.1
       '@secretlint/secretlint-rule-preset-recommend':
         specifier: ^9.3.0
         version: 9.3.4
@@ -68,7 +68,7 @@ importers:
         version: 24.12.4
       '@webpresso/app-config':
         specifier: 'catalog:'
-        version: 0.5.1(@cloudflare/vitest-pool-workers@0.16.10(@cloudflare/workers-types@4.20260528.1)(@types/node@24.12.4)(@vitest/runner@4.1.10)(@vitest/snapshot@4.1.10)(vitest@4.1.10))(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@stryker-mutator/core@9.6.1(@types/node@24.12.4))(@stryker-mutator/typescript-checker@9.6.1(@stryker-mutator/core@9.6.1(@types/node@24.12.4))(typescript@7.0.2))(@stryker-mutator/vitest-runner@9.6.1(@stryker-mutator/core@9.6.1(@types/node@24.12.4))(vitest@4.1.10))(@types/node@24.12.4)(@vitest/browser-preview@4.1.9)(esbuild@0.28.0)(happy-dom@18.0.1)(tsx@4.22.4)(typescript@7.0.2)(wrangler@4.95.0(@cloudflare/workers-types@4.20260528.1)(@types/node@24.12.4))
+        version: 0.5.1(@cloudflare/vitest-pool-workers@0.16.10(@cloudflare/workers-types@4.20260528.1)(@types/node@24.12.4)(@vitest/runner@4.1.10)(@vitest/snapshot@4.1.10)(vitest@4.1.10))(@opentelemetry/api@1.9.1)(@playwright/test@1.65.1)(@stryker-mutator/core@9.6.1(@types/node@24.12.4))(@stryker-mutator/typescript-checker@9.6.1(@stryker-mutator/core@9.6.1(@types/node@24.12.4))(typescript@7.0.2))(@stryker-mutator/vitest-runner@9.6.1(@stryker-mutator/core@9.6.1(@types/node@24.12.4))(vitest@4.1.10))(@types/node@24.12.4)(@vitest/browser-preview@4.1.9)(esbuild@0.28.0)(happy-dom@18.0.1)(tsx@4.22.4)(typescript@7.0.2)(wrangler@4.95.0(@cloudflare/workers-types@4.20260528.1)(@types/node@24.12.4))
       husky:
         specifier: ^9.0.0
         version: 9.1.7
@@ -113,8 +113,8 @@ importers:
   apps/e2e:
     devDependencies:
       '@playwright/test':
-        specifier: ^1.65.2
-        version: 1.65.2
+        specifier: 1.65.1
+        version: 1.65.1
       tsx:
         specifier: ^4.22.4
         version: 4.22.4
@@ -1925,8 +1925,8 @@ packages:
     resolution: {integrity: sha512-OhgMQeMmZA0dcFcX4/priaJZWdFECxiClgq6mRX6aatZEcV9PbKC3P3/v8U1hVjviT1i5U+vR8lAtBV6m4FXAA==}
     engines: {node: ^12.22.0 || ^14.17.0 || >=16.0.0}
 
-  '@playwright/test@1.65.2':
-    resolution: {integrity: sha512-YCNiTHPXCL7V3SOXfjAW27WcmwhqtInvsSbz8by1nRKZ7n6/GGgZfXtEx2ALLs+yUpiMptPFCT9V4HskTVw8Tg==}
+  '@playwright/test@1.65.1':
+    resolution: {integrity: sha512-y+NCIRm2LvY4slUVWvGh1nujJ8RF/hEisIsq2mtUPgdQC4L701bq5hZGMhrpeXjACvwvO9tj5dJqhvM6TP9lbw==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -4119,13 +4119,13 @@ packages:
     resolution: {integrity: sha512-uB80kBFb/tfd68bVleG9T5GGsGPjJrLAUpR5PZIrhBnIaRTQRjqdJSsIKkOP6OAIFbj7GOrcudc5pNjZ+geV2g==}
     engines: {node: '>=6'}
 
-  playwright-core@1.65.2:
-    resolution: {integrity: sha512-aHu9F46Mx5ha9iiB+VLZMUUtex3PBw4am9MHptc0IXaJhz++6YXsH96eEyThwCwMkIUiB8TdZcwXqnb3xKDzmA==}
+  playwright-core@1.65.1:
+    resolution: {integrity: sha512-hqPpz7blSMPxWVdoeE1yiBSzXsKiVOd2k+kjCvmUywD2GPO2Dd9HfcWnq9NN0GHbNZDFgZ9JfBFr+X5/BLo0qw==}
     engines: {node: '>=20'}
     hasBin: true
 
-  playwright@1.65.2:
-    resolution: {integrity: sha512-Bfg9lfUnqknFzjWrvz2GMckl656TWYwDHiR+T8MQK1V+Sp1D+ODuxpcsnMQ31BYH+LBiKs6kXRMInesqO8F41w==}
+  playwright@1.65.1:
+    resolution: {integrity: sha512-vJ1FuoOrNwOKHUIVEvSt3jT1L+wjjDpwhwIstKtfvTh8XIG4FG4bIFuvNdMxi81LGfAhUgUZleVFaOLY4RIUUw==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -6383,9 +6383,9 @@ snapshots:
 
   '@oxlint/plugins@1.73.0': {}
 
-  '@playwright/test@1.65.2':
+  '@playwright/test@1.65.1':
     dependencies:
-      playwright: 1.65.2
+      playwright: 1.65.1
 
   '@polka/url@1.0.0-next.29': {}
 
@@ -7142,7 +7142,7 @@ snapshots:
   '@voidzero-dev/vite-plus-win32-x64-msvc@0.2.6':
     optional: true
 
-  '@webpresso/app-config@0.5.1(@cloudflare/vitest-pool-workers@0.16.10(@cloudflare/workers-types@4.20260528.1)(@types/node@24.12.4)(@vitest/runner@4.1.10)(@vitest/snapshot@4.1.10)(vitest@4.1.10))(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@stryker-mutator/core@9.6.1(@types/node@24.12.4))(@stryker-mutator/typescript-checker@9.6.1(@stryker-mutator/core@9.6.1(@types/node@24.12.4))(typescript@7.0.2))(@stryker-mutator/vitest-runner@9.6.1(@stryker-mutator/core@9.6.1(@types/node@24.12.4))(vitest@4.1.10))(@types/node@24.12.4)(@vitest/browser-preview@4.1.9)(esbuild@0.28.0)(happy-dom@18.0.1)(tsx@4.22.4)(typescript@7.0.2)(wrangler@4.95.0(@cloudflare/workers-types@4.20260528.1)(@types/node@24.12.4))':
+  '@webpresso/app-config@0.5.1(@cloudflare/vitest-pool-workers@0.16.10(@cloudflare/workers-types@4.20260528.1)(@types/node@24.12.4)(@vitest/runner@4.1.10)(@vitest/snapshot@4.1.10)(vitest@4.1.10))(@opentelemetry/api@1.9.1)(@playwright/test@1.65.1)(@stryker-mutator/core@9.6.1(@types/node@24.12.4))(@stryker-mutator/typescript-checker@9.6.1(@stryker-mutator/core@9.6.1(@types/node@24.12.4))(typescript@7.0.2))(@stryker-mutator/vitest-runner@9.6.1(@stryker-mutator/core@9.6.1(@types/node@24.12.4))(vitest@4.1.10))(@types/node@24.12.4)(@vitest/browser-preview@4.1.9)(esbuild@0.28.0)(happy-dom@18.0.1)(tsx@4.22.4)(typescript@7.0.2)(wrangler@4.95.0(@cloudflare/workers-types@4.20260528.1)(@types/node@24.12.4))':
     dependencies:
       '@vitejs/plugin-react': 6.0.5(vite@8.2.0(@types/node@24.12.4)(esbuild@0.28.0)(tsx@4.22.4))
       '@webpresso/app-core': 0.2.1
@@ -7151,7 +7151,7 @@ snapshots:
       vitest: 4.1.10(@opentelemetry/api@1.9.1)(@types/node@24.12.4)(@vitest/browser-preview@4.1.9)(happy-dom@18.0.1)(vite@8.2.0(@types/node@24.12.4)(esbuild@0.28.0)(tsx@4.22.4))
     optionalDependencies:
       '@cloudflare/vitest-pool-workers': 0.16.10(@cloudflare/workers-types@4.20260528.1)(@types/node@24.12.4)(@vitest/runner@4.1.10)(@vitest/snapshot@4.1.10)(vitest@4.1.10)
-      '@playwright/test': 1.65.2
+      '@playwright/test': 1.65.1
       '@stryker-mutator/core': 9.6.1(@types/node@24.12.4)
       '@stryker-mutator/typescript-checker': 9.6.1(@stryker-mutator/core@9.6.1(@types/node@24.12.4))(typescript@7.0.2)
       '@stryker-mutator/vitest-runner': 9.6.1(@stryker-mutator/core@9.6.1(@types/node@24.12.4))(vitest@4.1.10)
@@ -8420,11 +8420,11 @@ snapshots:
 
   pify@4.0.1: {}
 
-  playwright-core@1.65.2: {}
+  playwright-core@1.65.1: {}
 
-  playwright@1.65.2:
+  playwright@1.65.1:
     dependencies:
-      playwright-core: 1.65.2
+      playwright-core: 1.65.1
 
   pluralize@2.0.0: {}
 

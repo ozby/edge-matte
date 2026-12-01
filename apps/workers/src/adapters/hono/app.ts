@@ -1,6 +1,11 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { createTurnstileAbuseGuard, type TurnstileSecurityConfig } from "./abuse-guard";
+import {
+  createTurnstileAbuseGuard,
+  parseFormDataOrThrow,
+  type HonoAppVariables,
+  type TurnstileSecurityConfig,
+} from "./abuse-guard";
 import {
   errorResponse,
   fileTooLargeError,
@@ -14,6 +19,26 @@ import {
   processImageJob,
   type ProcessImageJobDeps,
 } from "#core/process-image-job";
+
+// Allow multipart boundary and field-header overhead above the 8 MiB file limit;
+// assertSupportedFile enforces exact file.size <= MAX_UPLOAD_BYTES.
+const MULTIPART_OVERHEAD_BYTES = 64 * 1024;
+const JOB_ID_PATTERN = /^job_[a-zA-Z0-9_-]{1,64}$/u;
+
+const isValidJobId = (id: string): boolean => JOB_ID_PATTERN.test(id);
+
+const parseJsonObjectOrThrow = async (c: Context): Promise<Record<string, unknown>> => {
+  let parsed: unknown;
+  try {
+    parsed = await c.req.json();
+  } catch {
+    throw invalidRequestError();
+  }
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw invalidRequestError();
+  }
+  return parsed as Record<string, unknown>;
+};
 
 const toJsonResponse = (body: unknown, status: number): Response =>
   new Response(JSON.stringify(body), {
@@ -75,7 +100,7 @@ export const createApp = (
     fetchImpl?: typeof fetch;
   },
 ) => {
-  const app = new Hono();
+  const app = new Hono<{ Variables: HonoAppVariables }>();
   const publicSecurityConfig = toPublicSecurityConfig(deps.securityConfig);
 
   app.onError((error) => {
@@ -106,7 +131,7 @@ export const createApp = (
   app.post(
     "/api/jobs",
     bodyLimit({
-      maxSize: MAX_UPLOAD_BYTES,
+      maxSize: MAX_UPLOAD_BYTES + MULTIPART_OVERHEAD_BYTES,
       onError: () => {
         const mapped = errorResponse(fileTooLargeError());
         return toJsonResponse(mapped.body, mapped.status);
@@ -118,7 +143,7 @@ export const createApp = (
     }),
     async (c) => {
       try {
-        const body = await c.req.formData();
+        const body = c.get("parsedFormData") ?? (await parseFormDataOrThrow(c));
         const files = body.getAll("file");
         if (files.length !== 1 || !(files[0] instanceof File)) {
           throw invalidRequestError();
@@ -140,7 +165,12 @@ export const createApp = (
   );
 
   app.get("/api/jobs/:id", async (c) => {
-    const job = await deps.repository.get(c.req.param("id"));
+    const id = c.req.param("id");
+    if (!isValidJobId(id)) {
+      const mapped = errorResponse(imageNotFoundError());
+      return toJsonResponse(mapped.body, mapped.status);
+    }
+    const job = await deps.repository.get(id);
     if (!job) {
       const mapped = errorResponse(imageNotFoundError());
       return toJsonResponse(mapped.body, mapped.status);
@@ -149,7 +179,12 @@ export const createApp = (
   });
 
   app.get("/i/:id", async (c) => {
-    const image = await deps.objectStore.getProcessed(c.req.param("id"));
+    const id = c.req.param("id");
+    if (!isValidJobId(id)) {
+      const mapped = errorResponse(imageNotFoundError());
+      return toJsonResponse(mapped.body, mapped.status);
+    }
+    const image = await deps.objectStore.getProcessed(id);
     if (!image) {
       const mapped = errorResponse(imageNotFoundError());
       return toJsonResponse(mapped.body, mapped.status);
@@ -158,7 +193,12 @@ export const createApp = (
   });
 
   app.get("/i/:id/original", async (c) => {
-    const image = await deps.objectStore.getOriginal(c.req.param("id"));
+    const id = c.req.param("id");
+    if (!isValidJobId(id)) {
+      const mapped = errorResponse(imageNotFoundError());
+      return toJsonResponse(mapped.body, mapped.status);
+    }
+    const image = await deps.objectStore.getOriginal(id);
     if (!image) {
       const mapped = errorResponse(imageNotFoundError());
       return toJsonResponse(mapped.body, mapped.status);
@@ -168,6 +208,10 @@ export const createApp = (
 
   app.delete("/api/jobs/:id", async (c) => {
     const id = c.req.param("id");
+    if (!isValidJobId(id)) {
+      const mapped = errorResponse(imageNotFoundError());
+      return toJsonResponse(mapped.body, mapped.status);
+    }
     const job = await deps.repository.get(id);
     if (!job) {
       const mapped = errorResponse(imageNotFoundError());
@@ -175,7 +219,7 @@ export const createApp = (
     }
 
     try {
-      const payload = (await c.req.json()) as { deleteToken?: string };
+      const payload = await parseJsonObjectOrThrow(c);
       if (typeof payload.deleteToken !== "string" || payload.deleteToken.length === 0) {
         throw invalidRequestError();
       }

@@ -216,7 +216,7 @@ describe("turnstile abuse guard", () => {
     expect(deps.repository.create).not.toHaveBeenCalled();
   });
 
-  it("accepts valid tokens and allows processing to continue", async () => {
+  it("accepts valid tokens, parses FormData once without cloning raw body, and allows processing to continue", async () => {
     const { app, deps, fetchImpl } = createSecureApp({
       fetchImpl: vi.fn(async () =>
         Response.json({
@@ -227,15 +227,57 @@ describe("turnstile abuse guard", () => {
       ) as typeof fetch,
     });
 
+    const request = new Request("https://edge-matte.ozby.dev/api/jobs", {
+      method: "POST",
+      body: createForm("token-123"),
+    });
+    const cloneSpy = vi.spyOn(request, "clone");
+
+    const response = await app.fetch(request);
+
+    expect(response.status).toBe(201);
+    expect(cloneSpy).not.toHaveBeenCalled();
+    expect(deps.repository.create).toHaveBeenCalledOnce();
+    expect(fetchImpl).toHaveBeenCalledOnce();
+  });
+
+  it("rejects oversized Turnstile multipart payloads via bodyLimit before parsing or calling siteverify", async () => {
+    const fetchImpl = vi.fn();
+    const { app, deps } = createSecureApp({ fetchImpl });
+
+    const oversized = new Uint8Array(8 * 1024 * 1024 + 128 * 1024);
+    const form = new FormData();
+    form.set("file", new File([oversized], "too-big.png", { type: "image/png" }));
+    form.set(TURNSTILE_TOKEN_FIELD, "token-123");
+
     const response = await app.fetch(
       new Request("https://edge-matte.ozby.dev/api/jobs", {
         method: "POST",
-        body: createForm("token-123"),
+        body: form,
       }),
     );
 
-    expect(response.status).toBe(201);
-    expect(deps.repository.create).toHaveBeenCalledOnce();
-    expect(fetchImpl).toHaveBeenCalledOnce();
+    expect(response.status).toBe(413);
+    expect(await response.json()).toEqual({ error: { code: "file_too_large" } });
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(deps.repository.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects malformed multipart bodies on Turnstile-protected uploads with 400 invalid_request", async () => {
+    const fetchImpl = vi.fn();
+    const { app, deps } = createSecureApp({ fetchImpl });
+
+    const response = await app.fetch(
+      new Request("https://edge-matte.ozby.dev/api/jobs", {
+        method: "POST",
+        headers: { "content-type": "multipart/form-data; boundary=broken" },
+        body: "not-a-valid-multipart-payload",
+      }),
+    );
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: { code: "invalid_request" } });
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(deps.repository.create).not.toHaveBeenCalled();
   });
 });
