@@ -1,4 +1,5 @@
 ---
+"edge-matte": patch
 "@edge-matte/worker": patch
 "@edge-matte/client": patch
 ---
