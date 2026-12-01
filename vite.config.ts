@@ -1,5 +1,7 @@
 import { defineConfig } from "vite-plus";
 
 export default defineConfig({
-  fmt: {},
+  fmt: {
+    ignorePatterns: ["AGENTS.md", "blueprints/**"],
+  },
 });

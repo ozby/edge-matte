@@ -109,3 +109,15 @@ test("secret onboarding docs exist without forbidden local secret files", () => 
     assert.equal(existsSync(resolve(root, forbidden)), false, `${forbidden} must not exist`);
   }
 });
+
+test(".prettierignore protects AGENTS.md and blueprints from formatter digest drift", () => {
+  const entries = readText(".prettierignore")
+    .split(/\r?\n/u)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0 && !line.startsWith("#"));
+  assert.ok(entries.includes("AGENTS.md"), ".prettierignore must exclude AGENTS.md");
+  assert.ok(
+    entries.includes("blueprints/") || entries.includes("blueprints"),
+    ".prettierignore must exclude blueprints/ so vp fmt never mutates sealed review artifacts",
+  );
+});

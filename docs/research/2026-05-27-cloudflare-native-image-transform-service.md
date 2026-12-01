@@ -22,14 +22,14 @@ verdict: adopt
 
 ## What This Is
 
-The task is a full-stack TypeScript product that accepts one image, removes its background through a third-party service, flips it horizontally, hosts the processed image online, returns a unique URL, and lets the user delete both uploaded and processed artifacts.
+The service is a full-stack TypeScript application that accepts one image, removes its background through a provider boundary, flips it horizontally, hosts the processed image online, returns a unique URL, and lets the user delete both uploaded and processed artifacts.
 
-The OSS framing should make this more than an interview exercise:
+Target pipeline shape:
 
 ```text
 EdgeMatte
 Cloudflare-native image matting pipeline:
-upload -> third-party cutout -> edge transform -> R2 hosted result -> capability delete
+upload -> foreground cutout -> edge transform -> R2 hosted result -> capability delete
 ```
 
 ## State of the Art (2026)
@@ -60,7 +60,7 @@ upload -> third-party cutout -> edge transform -> R2 hosted result -> capability
 - **R2 object model** fits the task exactly: one original object, one processed object, one metadata object per image ID. Deletion is a bounded multi-key operation.
 - **Cloudflare Images flip** avoids a native Node dependency like Sharp, which is not a natural fit for Workers. The official feature set includes horizontal flip.
 
-### Principal-level signal without overbuilding
+### Production signal without overbuilding
 
 - A provider interface isolates the third-party background-removal dependency without pretending this is a marketplace of providers.
 - Capability-based deletion avoids fake auth while still handling security thoughtfully:
@@ -167,8 +167,7 @@ Why it works:
 
 - "Edge" signals Cloudflare/edge-native deployment.
 - "Matte" is the image-processing term for an alpha mask/cutout.
-- It does not mention the target company or sound like an interview exercise.
-- It can be meaningfully open sourced as a reference architecture.
+- It stays product-neutral and reusable as a standalone reference architecture.
 
 Other candidates:
 
@@ -209,5 +208,5 @@ Implementation posture:
 9. [Hono file upload](https://hono.dev/examples/file-upload) — official framework docs, high credibility, positive.
 10. [Pulumi Cloudflare Worker tutorial](https://developers.cloudflare.com/pulumi/tutorial/hello-world/) — official docs, high credibility, positive for IaC.
 11. [remove.bg API page](https://www.remove.bg/tr/i/api) — vendor docs, medium-high credibility, positive but vendor-biased.
-12. `/Users/ozby/repos/webpresso/monorepo/docs/research/product/VISION.md` — local product vision, high repo-local relevance.
-13. `/Users/ozby/repos/ozby/ingest-lens/README.md` and `infra/src/resources/main.ts` — local reuse evidence, high repo-local relevance.
+12. `webpresso/app` product vision — upstream toolchain context.
+13. `ozby/ingest-lens` (`README.md`, `infra/src/resources/main.ts`) — sibling Cloudflare/Pulumi reference patterns.

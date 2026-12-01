@@ -8,25 +8,27 @@ the commit/PR conventions this repo expects.
 
 - Node `>=24`
 - `pnpm@11.1.1` (managed via the `packageManager` field)
-- `vp` (vite-plus)
+- `vp` (`vite-plus`) and global `wp` (Webpresso CLI)
 
-`vp install --frozen-lockfile` installs the repo's pinned dependencies and runs
-`wp setup` during `postinstall`. Consumers keep `@webpresso/app-config` as
-their direct package surface; `wp` remains a separately installed global CLI.
+`vp install --frozen-lockfile` installs pinned workspace dependencies; `wp setup`
+scaffolds local git hooks and generated runtime surfaces. Consumers keep
+`@webpresso/app-config` as their direct package surface while `wp` remains a
+separately installed global CLI.
 
 The worker runs on Cloudflare Workers (Hono). Background removal in production
-uses the native `cf.image segment: "foreground"` (BiRefNet) transform — there
-is **no external API key**. Locally you can run the full flow against a mock
+uses the Workers Images binding (`segment: "foreground"`, BiRefNet) — there is
+**no external API key**. Locally you can run the full flow against a mock
 pipeline with no Cloudflare account or secrets.
 
 ## Setup
 
 ```bash
 vp install --frozen-lockfile
+wp setup
 ```
 
-`vp install` runs `postinstall`, which invokes `wp setup` to bootstrap the
-managed hooks/runtime surfaces. If those drift later, rerun `wp setup`.
+`wp setup` bootstraps the managed hooks and local runtime surfaces. If those
+drift later, rerun `wp setup`.
 
 Run the app locally against the no-setup mock pipeline:
 
@@ -44,9 +46,9 @@ the full upload → process → host → delete flow works without any secrets.
 
 ```bash
 vp install --frozen-lockfile
-wp run -r lint
-wp run -r check-types
-wp run test
+vp run lint
+vp run check-types
+vp run test
 wp run e2e -- --suite smoke
 ```
 
@@ -125,4 +127,4 @@ Co-Authored-By: Your Name <you@example.com>
 
 TypeScript with strict typing — no `any`, no default exports in new code, named
 exports, readonly by default, and structured logging. `oxlint` enforces most of
-this; run `wp run -r lint` before committing.
+this; run `vp run lint` before committing.

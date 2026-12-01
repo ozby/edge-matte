@@ -30,7 +30,7 @@
   ],
   "blueprintPolicy": {
     "enabled": true,
-    "blueprintGlobs": ["blueprints/**/*.md"],
+    "blueprintGlobs": ["blueprints/*/*.md", "blueprints/*/*/_overview.md"],
     "architectureDocGlobs": ["docs/architecture.md"],
     "requireArchitectureLinks": true,
     "requireBeforeAfterWhenArchitectureChanging": true,

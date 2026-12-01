@@ -221,12 +221,13 @@ describe("ui rendering", () => {
     const ozbyLink = mount.querySelector<HTMLAnchorElement>('a[href="https://ozby.dev"]');
     const githubLink = mount.querySelector<HTMLAnchorElement>('a[href="https://github.com/ozby"]');
     const linkedInLink = mount.querySelector<HTMLAnchorElement>(
-      'a[href="http://linkedin.com/in/ozberk-ercin/"]',
+      'a[href="https://www.linkedin.com/in/ozberk-ercin/"]',
     );
 
     expect(mount.textContent).toContain("Part of the Ozby network");
     expect(ozbyLink?.textContent).toContain("Ozby");
     expect(githubLink?.textContent).toContain("GitHub");
     expect(linkedInLink?.textContent).toContain("LinkedIn");
+    expect(mount.querySelectorAll('a[href^="http://"]')).toHaveLength(0);
   });
 });

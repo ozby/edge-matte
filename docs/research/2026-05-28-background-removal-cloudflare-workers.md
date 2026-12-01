@@ -95,7 +95,7 @@ The `IMAGES` binding is already present in `wrangler.toml` and typed via `@cloud
 
 ### Trade-offs for Current Stage
 
-The Worker is a reference app being evaluated by a YC company. Using Cloudflare's own platform for both transforms (background removal and flip) demonstrates architectural depth and avoids the "external API key not set" production failure mode that caused the submission blocker. The latency (351–821ms) is acceptable for a non-batch upload workflow.
+EdgeMatte is a lightweight reference service rather than a high-throughput batch platform. Using Cloudflare's own `IMAGES` binding for both transforms (foreground segmentation and horizontal flip) keeps runtime dependencies minimal and eliminates external API key provisioning failure modes. The latency (351–821ms) fits an interactive single-image upload workflow.
 
 ## Recommendation
 

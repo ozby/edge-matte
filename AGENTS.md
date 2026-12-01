@@ -261,6 +261,11 @@ Full details: `.agent/rules/package-conventions.md`
 
 ## Escalation map
 
-{{TODO: populate escalation map — who to ping for which subsystem.}}
+| Subsystem                                        | Owner   | Surface                                           |
+| ------------------------------------------------ | ------- | ------------------------------------------------- |
+| Worker pipeline core, Hono routes, edge adapters | `@ozby` | `apps/workers/**`                                 |
+| SPA upload/compare/delete UI                     | `@ozby` | `apps/client/**`                                  |
+| Pulumi R2 storage, deploy scripts, workflows     | `@ozby` | `infra/**`, `.github/workflows/**` (`CODEOWNERS`) |
+| Hermetic + production E2E suites & drift audits  | `@ozby` | `apps/e2e/**`, `docs/architecture.contract.json`  |
 
 <!-- <<< user-owned (escalation-map) -->
