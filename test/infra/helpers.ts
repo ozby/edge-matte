@@ -19,7 +19,7 @@ export function sectionLines(text: string, header: string): string[] | null {
     return null;
   }
 
-  const collected = [];
+  const collected: string[] = [];
   for (let i = start + 1; i < lines.length; i += 1) {
     const line = lines[i];
     if (/^\s*\[/.test(line)) {
