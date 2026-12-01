@@ -284,10 +284,10 @@ const buildApp = (ui: UiElements): AppController => {
     if (copyResetTimer !== null) {
       window.clearTimeout(copyResetTimer);
     }
-    ui.copyButton.textContent = "Copied!";
+    ui.copyButtonLabel.textContent = "Copied!";
     copyResetTimer = window.setTimeout(() => {
       if (generation !== copyGeneration) return;
-      ui.copyButton.textContent = "Copy URL";
+      ui.copyButtonLabel.textContent = "Copy URL";
       copyResetTimer = null;
     }, 1500);
   };

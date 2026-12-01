@@ -35,7 +35,8 @@ describe("upload flow controller", () => {
   let createJobResponse: Response;
   let deleteJobResponse: Response;
   let receivedCreateJobForm: FormData | null;
-  let revokeObjectUrlMock: ReturnType<typeof vi.fn>;
+  let revokeObjectUrlMock: ReturnType<typeof vi.fn<typeof URL.revokeObjectURL>>;
+  let writeTextMock: ReturnType<typeof vi.fn<(text: string) => Promise<void>>>;
 
   beforeEach(() => {
     window.history.replaceState(null, "", "/");
@@ -63,9 +64,9 @@ describe("upload flow controller", () => {
     );
     deleteJobResponse = new Response(null, { status: 204 });
     receivedCreateJobForm = null;
-    URL.createObjectURL = vi.fn(() => "blob:preview") as typeof URL.createObjectURL;
-    revokeObjectUrlMock = vi.fn();
-    URL.revokeObjectURL = revokeObjectUrlMock as typeof URL.revokeObjectURL;
+    URL.createObjectURL = vi.fn<typeof URL.createObjectURL>(() => "blob:preview");
+    revokeObjectUrlMock = vi.fn<typeof URL.revokeObjectURL>();
+    URL.revokeObjectURL = revokeObjectUrlMock;
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo, init?: RequestInit) => {
@@ -105,8 +106,9 @@ describe("upload flow controller", () => {
         });
       }),
     );
+    writeTextMock = vi.fn<(text: string) => Promise<void>>(async () => undefined);
     vi.stubGlobal("navigator", {
-      clipboard: { writeText: vi.fn(async () => undefined) },
+      clipboard: { writeText: writeTextMock },
     });
   });
 
@@ -205,9 +207,7 @@ describe("upload flow controller", () => {
     await app.submitUpload();
     await app.copyResultUrl();
 
-    expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
-      "https://edge-matte.ozby.dev/r/job_test",
-    );
+    expect(writeTextMock).toHaveBeenCalledWith("https://edge-matte.ozby.dev/r/job_test");
   });
 
   it("surfaces recoverable validation errors before upload", () => {
@@ -226,10 +226,10 @@ describe("upload flow controller", () => {
         action: "upload",
       },
     };
-    const renderMock = vi.fn(() => "widget-1");
+    const renderMock = vi.fn<() => string>(() => "widget-1");
     window.turnstile = {
       render: renderMock,
-      reset: vi.fn(),
+      reset: vi.fn<() => void>(),
     };
 
     const mount = document.createElement("div");
@@ -260,8 +260,10 @@ describe("upload flow controller", () => {
       },
     };
     let onToken: ((token: string) => void) | undefined;
-    const reset = vi.fn();
-    const renderMock = vi.fn((_, options) => {
+    const reset = vi.fn<() => void>();
+    const renderMock = vi.fn<
+      (_container: HTMLElement, options: { callback?: (token: string) => void }) => string
+    >((_, options) => {
       onToken = options.callback;
       return "widget-1";
     });
@@ -307,8 +309,10 @@ describe("upload flow controller", () => {
     });
 
     let onToken: ((token: string) => void) | undefined;
-    const reset = vi.fn();
-    const renderMock = vi.fn((_, options) => {
+    const reset = vi.fn<() => void>();
+    const renderMock = vi.fn<
+      (_container: HTMLElement, options: { callback?: (token: string) => void }) => string
+    >((_, options) => {
       onToken = options.callback;
       return "widget-1";
     });
@@ -480,19 +484,49 @@ describe("upload flow controller", () => {
         .mockResolvedValueOnce(undefined);
       vi.stubGlobal("navigator", { clipboard: { writeText } });
 
-      await expect(app.copyResultUrl()).resolves.toBeUndefined();
-      expect(ui.copyButton.textContent?.trim()).toBe("Copy URL");
+      await expect(app.copyResultUrl()).resolves.toBe(undefined);
+      expect(ui.copyButtonLabel.textContent).toBe("Copy URL");
+      expect(ui.copyButton.querySelector("svg")).not.toBeNull();
 
       await app.copyResultUrl();
-      expect(ui.copyButton.textContent).toBe("Copied!");
+      expect(ui.copyButtonLabel.textContent).toBe("Copied!");
+      expect(ui.copyButton.textContent?.trim()).toBe("Copied!");
+      expect(ui.copyButton.querySelector("svg")).not.toBeNull();
       vi.advanceTimersByTime(1000);
       await app.copyResultUrl();
       vi.advanceTimersByTime(600);
-      expect(ui.copyButton.textContent).toBe("Copied!");
+      expect(ui.copyButtonLabel.textContent).toBe("Copied!");
       vi.advanceTimersByTime(900);
+      expect(ui.copyButtonLabel.textContent).toBe("Copy URL");
       expect(ui.copyButton.textContent?.trim()).toBe("Copy URL");
+      expect(ui.copyButton.querySelector("svg")).not.toBeNull();
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("percent-encodes job IDs in client fetch requests", async () => {
+    const requestedUrls: string[] = [];
+    const baseFetch = globalThis.fetch;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>(
+        async (input, init) => {
+          const url =
+            typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+          requestedUrls.push(url);
+          return baseFetch(input, init);
+        },
+      ),
+    );
+
+    window.history.replaceState(null, "", "/r/job%2Fbad");
+    const mount = document.createElement("div");
+    const { app } = createAppForTest(mount);
+
+    await vi.waitFor(() => {
+      expect(app.getState().phase).toBe("result-missing");
+    });
+    expect(requestedUrls).toContain("/api/jobs/job%2Fbad");
   });
 });

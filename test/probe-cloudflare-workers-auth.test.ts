@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { probeWorkersServiceAuth } from "../infra/src/deploy/probe-cloudflare-workers-auth.ts";
+import { probeWorkersServiceAuth } from "#infra-deploy/probe-cloudflare-workers-auth";
 
-test("probe rejects Cloudflare auth error (code 10000)", async () => {
+void test("probe rejects Cloudflare auth error (code 10000)", async () => {
   const result = await probeWorkersServiceAuth({
     accountId: "e93986039ea9bd9729fa534a29e9e88f",
     apiToken: "test-token",
@@ -20,7 +20,7 @@ test("probe rejects Cloudflare auth error (code 10000)", async () => {
   assert.equal(result.reason, "auth_error");
 });
 
-test("probe accepts missing worker when auth succeeds (code 10090)", async () => {
+void test("probe accepts missing worker when auth succeeds (code 10090)", async () => {
   const result = await probeWorkersServiceAuth({
     accountId: "b8dca46f0c151be797a4f15323f13eed",
     apiToken: "test-token",
@@ -38,7 +38,7 @@ test("probe accepts missing worker when auth succeeds (code 10090)", async () =>
   assert.equal(result.reason, "service_missing_auth_ok");
 });
 
-test("probe accepts existing service", async () => {
+void test("probe accepts existing service", async () => {
   const result = await probeWorkersServiceAuth({
     accountId: "b8dca46f0c151be797a4f15323f13eed",
     apiToken: "test-token",

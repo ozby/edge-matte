@@ -264,9 +264,10 @@ const unfilterToRgba = (
   return rgba;
 };
 
-export const decodePngRgba = async (input: Blob): Promise<DecodedPngRgba> => {
-  const bytes = new Uint8Array(await input.arrayBuffer());
-  const ihdr = parseIhdrFromPrefix(bytes);
+const decodePngRgbaWithIhdr = async (
+  bytes: Uint8Array,
+  ihdr: ParsedPngIhdr,
+): Promise<DecodedPngRgba> => {
   if (ihdr.bitDepth !== 8 || ihdr.interlace !== 0) {
     throw new Error("unsupported PNG encoding");
   }
@@ -285,6 +286,14 @@ export const decodePngRgba = async (input: Blob): Promise<DecodedPngRgba> => {
   const filtered = await inflateBounded(idat, expectedScanlineBytes);
   const rgba = unfilterToRgba(filtered, ihdr.width, ihdr.height, channels);
   return { width: ihdr.width, height: ihdr.height, rgba };
+};
+
+export const ihdrParser = { parse: parseIhdrFromPrefix };
+
+export const decodePngRgba = async (input: Blob): Promise<DecodedPngRgba> => {
+  const bytes = new Uint8Array(await input.arrayBuffer());
+  const ihdr = ihdrParser.parse(bytes);
+  return decodePngRgbaWithIhdr(bytes, ihdr);
 };
 
 let crcTable: Uint32Array | null = null;
@@ -409,12 +418,13 @@ export const dominantLowAlphaColor = (rgba: Uint8Array): [number, number, number
 
 export const cleanPngMatteEdges = async (input: Blob): Promise<Blob> => {
   const prefix = new Uint8Array(await input.slice(0, PNG_IHDR_SLICE_BYTES).arrayBuffer());
-  const ihdr = parseIhdrFromPrefix(prefix);
+  const ihdr = ihdrParser.parse(prefix);
   if (!isSupportedCleanupSubset(ihdr)) {
     return input;
   }
 
-  const decoded = await decodePngRgba(input);
+  const bytes = new Uint8Array(await input.arrayBuffer());
+  const decoded = await decodePngRgbaWithIhdr(bytes, ihdr);
   const background = dominantLowAlphaColor(decoded.rgba);
   let changed = false;
 

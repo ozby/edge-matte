@@ -6,14 +6,14 @@ import { R2_BUCKET_NAME, readText, root } from "./helpers.ts";
 
 const wrangler = readText("apps/workers/wrangler.toml");
 
-test("Pulumi project exists for durable R2 infrastructure (IR-4)", () => {
+void test("Pulumi project exists for durable R2 infrastructure (IR-4)", () => {
   assert.ok(
     existsSync(resolve(root, "infra/Pulumi.yaml")),
     "infra/Pulumi.yaml is missing — Pulumi must own the production R2 bucket",
   );
 });
 
-test("Pulumi storage program provisions the bucket referenced by Wrangler", () => {
+void test("Pulumi storage program provisions the bucket referenced by Wrangler", () => {
   const storageCandidates = [
     "infra/src/resources/storage.ts",
     "infra/src/storage.ts",
@@ -35,7 +35,7 @@ test("Pulumi storage program provisions the bucket referenced by Wrangler", () =
   );
 });
 
-test("Pulumi owns lifecycle cleanup for stale job artifacts", () => {
+void test("Pulumi owns lifecycle cleanup for stale job artifacts", () => {
   const lifecycleCandidates = [
     "infra/src/resources/lifecycle.ts",
     "infra/src/resources/storage.ts",
@@ -54,7 +54,7 @@ test("Pulumi owns lifecycle cleanup for stale job artifacts", () => {
   );
 });
 
-test("Wrangler references the Pulumi-owned bucket by name without provisioning it", () => {
+void test("Wrangler references the Pulumi-owned bucket by name without provisioning it", () => {
   assert.doesNotMatch(
     wrangler,
     /new\s+R2Bucket|pulumi/i,

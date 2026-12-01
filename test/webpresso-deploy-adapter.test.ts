@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { webpressoDeployAdapter } from "#infra-deploy/webpresso-deploy-adapter";
 
-test("production dry-run uses wrangler without credentials", () => {
+void test("production dry-run uses wrangler without credentials", () => {
   const plan = webpressoDeployAdapter.createPlan({ lane: "prd", dryRun: true });
 
   assert.equal(plan.lane, "prd");
@@ -31,7 +31,7 @@ test("production dry-run uses wrangler without credentials", () => {
   });
 });
 
-test("preview_main deploy maps the internal lane id to the preview script lane", () => {
+void test("preview_main deploy maps the internal lane id to the preview script lane", () => {
   const plan = webpressoDeployAdapter.createPlan({ lane: "preview_main", dryRun: false });
 
   assert.deepEqual(plan.requiredCredentials, ["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ZONE_ID"]);
@@ -44,7 +44,7 @@ test("preview_main deploy maps the internal lane id to the preview script lane",
   assert.equal(step.args.at(-1), "preview-main");
 });
 
-test("preview_pr_<n> deploy preserves the PR number in the preview script lane", () => {
+void test("preview_pr_<n> deploy preserves the PR number in the preview script lane", () => {
   const plan = webpressoDeployAdapter.createPlan({ lane: "preview_pr_123", dryRun: false });
 
   assert.deepEqual(plan.requiredCredentials, ["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ZONE_ID"]);
@@ -56,7 +56,7 @@ test("preview_pr_<n> deploy preserves the PR number in the preview script lane",
   assert.equal(step.args.at(-1), "preview-pr-123");
 });
 
-test("preview dry-runs validate the generated preview config without publishing", () => {
+void test("preview dry-runs validate the generated preview config without publishing", () => {
   const plan = webpressoDeployAdapter.createPlan({ lane: "preview_pr_42", dryRun: true });
 
   assert.deepEqual(plan.requiredCredentials, []);
@@ -68,7 +68,7 @@ test("preview dry-runs validate the generated preview config without publishing"
   assert.deepEqual(step.args.slice(-3), ["--lane", "preview-pr-42", "--dry-run"]);
 });
 
-test("production deploy delegates exact smoke stages to the shared deploy plan", () => {
+void test("production deploy delegates exact smoke stages to the shared deploy plan", () => {
   const plan = webpressoDeployAdapter.createPlan({
     lane: "prd",
     dryRun: false,
@@ -100,7 +100,7 @@ test("production deploy delegates exact smoke stages to the shared deploy plan",
   ]);
 });
 
-test("unsupported lanes fail fast", () => {
+void test("unsupported lanes fail fast", () => {
   assert.throws(
     () => webpressoDeployAdapter.createPlan({ lane: "preview", dryRun: false }),
     /Unsupported deploy lane: preview/u,

@@ -8,7 +8,7 @@ function readRepoFile(path: string): string {
   return readFileSync(join(repoRoot, path), "utf8");
 }
 
-test("preview workflow delegates to the shared reusable preview shell while preserving lane resolution and destroy behavior", () => {
+void test("preview workflow delegates to the shared reusable preview shell while preserving lane resolution and destroy behavior", () => {
   const workflow = readRepoFile(".github/workflows/deploy-preview.yml");
 
   assert.match(
@@ -30,7 +30,7 @@ test("preview workflow delegates to the shared reusable preview shell while pres
   );
 });
 
-test("package scripts and changeset config expose the shared release surface", () => {
+void test("package scripts and changeset config expose the shared release surface", () => {
   const pkg = JSON.parse(readRepoFile("package.json")) as {
     version: string;
     scripts: Record<string, string>;
@@ -50,7 +50,7 @@ test("package scripts and changeset config expose the shared release surface", (
   assert.match(readRepoFile("CHANGELOG.md"), /^#\s+edge-matte/u);
 });
 
-test("production workflow stays manual-only while release.yml delegates Changesets and deploy finalization through the shared reusable shells", () => {
+void test("production workflow stays manual-only while release.yml delegates Changesets and deploy finalization through the shared reusable shells", () => {
   const workflow = readRepoFile(".github/workflows/deploy-production.yml");
   const releaseWorkflow = readRepoFile(".github/workflows/release.yml");
 
@@ -106,7 +106,7 @@ test("production workflow stays manual-only while release.yml delegates Changese
   );
 });
 
-test("CI workflow exposes wp-check as the branch-protection-facing quality gate", () => {
+void test("CI workflow exposes wp-check as the branch-protection-facing quality gate", () => {
   const workflow = readRepoFile(".github/workflows/ci.yml");
 
   assert.match(workflow, /\n  wp-check:\n/u);
@@ -114,7 +114,7 @@ test("CI workflow exposes wp-check as the branch-protection-facing quality gate"
   assert.doesNotMatch(workflow, /\n  check:\n/u);
 });
 
-test("mutation lane uses the supported repo-owned mutation script and runs on a schedule, not every push", () => {
+void test("mutation lane uses the supported repo-owned mutation script and runs on a schedule, not every push", () => {
   const ciWorkflow = readRepoFile(".github/workflows/ci.yml");
   const mutationWorkflow = readRepoFile(".github/workflows/mutation.yml");
 
@@ -125,7 +125,7 @@ test("mutation lane uses the supported repo-owned mutation script and runs on a 
   assert.match(mutationWorkflow, /workflow_dispatch:/u);
 });
 
-test("version automation skips heavy preview, browser, and security lanes", () => {
+void test("version automation skips heavy preview, browser, and security lanes", () => {
   const ciWorkflow = readRepoFile(".github/workflows/ci.yml");
   const previewWorkflow = readRepoFile(".github/workflows/deploy-preview.yml");
   const securityWorkflow = readRepoFile(".github/workflows/security-scan.yml");

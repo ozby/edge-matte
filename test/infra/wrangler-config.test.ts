@@ -12,7 +12,7 @@ import {
 
 const wrangler = readText("apps/workers/wrangler.toml");
 
-test("wrangler.toml targets the worker entry and static asset directory", () => {
+void test("wrangler.toml targets the worker entry and static asset directory", () => {
   assert.match(wrangler, /^name\s*=\s*"edge-matte"/mu);
   assert.match(wrangler, /main\s*=\s*"src\/index\.ts"/u);
   const assets = sectionLines(wrangler, "[assets]");
@@ -27,7 +27,7 @@ test("wrangler.toml targets the worker entry and static asset directory", () => 
   );
 });
 
-test("wrangler.toml declares Cloudflare Images binding for horizontal flip", () => {
+void test("wrangler.toml declares Cloudflare Images binding for horizontal flip", () => {
   const images = sectionLines(wrangler, "[images]");
   assert.ok(images, "missing [images] table required by architecture (env.IMAGES)");
   assert.ok(
@@ -36,7 +36,7 @@ test("wrangler.toml declares Cloudflare Images binding for horizontal flip", () 
   );
 });
 
-test("wrangler.toml wires R2 object storage for job metadata and blobs", () => {
+void test("wrangler.toml wires R2 object storage for job metadata and blobs", () => {
   const rootBuckets = arrayTableBlocks(wrangler, "[[r2_buckets]]");
   assert.ok(rootBuckets.length >= 1, "expected at least one [[r2_buckets]] block");
   assert.ok(
@@ -60,7 +60,7 @@ test("wrangler.toml wires R2 object storage for job metadata and blobs", () => {
   );
 });
 
-test("wrangler.toml routes production traffic to edge-matte.ozby.dev", () => {
+void test("wrangler.toml routes production traffic to edge-matte.ozby.dev", () => {
   const production = sectionLines(wrangler, "[env.production]");
   assert.ok(production, "missing [env.production] table");
   assert.ok(
@@ -80,7 +80,7 @@ test("wrangler.toml routes production traffic to edge-matte.ozby.dev", () => {
   );
 });
 
-test("wrangler.toml keeps APP_ORIGIN aligned with the public production URL", () => {
+void test("wrangler.toml keeps APP_ORIGIN aligned with the public production URL", () => {
   const productionVars = sectionLines(wrangler, "[env.production.vars]");
   assert.ok(productionVars, "missing [env.production.vars]");
   assert.ok(

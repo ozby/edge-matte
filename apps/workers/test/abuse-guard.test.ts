@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createApp } from "#adapters/hono/app";
-import { TURNSTILE_TOKEN_FIELD } from "#adapters/hono/abuse-guard";
+import { TURNSTILE_TOKEN_FIELD, type TurnstileSecurityConfig } from "#adapters/hono/abuse-guard";
 import type { ProcessImageJobDeps } from "#core/process-image-job";
 
 const PNG_BYTES = Uint8Array.of(
@@ -30,31 +30,30 @@ const PNG_BYTES = Uint8Array.of(
   0x01,
 );
 
-type WorkerTestDeps = ProcessImageJobDeps & {
-  repository: ProcessImageJobDeps["repository"] & { create: ReturnType<typeof vi.fn> };
+const createDeps = () => {
+  const deps = {
+    repository: {
+      create: vi.fn<() => Promise<void>>(async () => {}),
+      update: vi.fn<() => Promise<void>>(async () => {}),
+      get: vi.fn<() => Promise<null>>(async () => null),
+      delete: vi.fn<() => Promise<void>>(async () => {}),
+    },
+    objectStore: {
+      putOriginal: vi.fn<() => Promise<void>>(async () => {}),
+      putProcessed: vi.fn<() => Promise<void>>(async () => {}),
+      getOriginal: vi.fn<() => Promise<null>>(async () => null),
+      getProcessed: vi.fn<() => Promise<null>>(async () => null),
+      deleteAll: vi.fn<() => Promise<void>>(async () => {}),
+    },
+    provider: {
+      removeBackground: vi.fn<(input: Blob) => Promise<Blob>>(async (input) => input),
+    },
+    transformer: {
+      flipHorizontalAsPng: vi.fn<(input: Blob) => Promise<Blob>>(async (input) => input),
+    },
+  } satisfies ProcessImageJobDeps;
+  return deps;
 };
-
-const createDeps = (): WorkerTestDeps => ({
-  repository: {
-    create: vi.fn(async () => {}),
-    update: vi.fn(async () => {}),
-    get: vi.fn(async () => null),
-    delete: vi.fn(async () => {}),
-  },
-  objectStore: {
-    putOriginal: vi.fn(async () => {}),
-    putProcessed: vi.fn(async () => {}),
-    getOriginal: vi.fn(async () => null),
-    getProcessed: vi.fn(async () => null),
-    deleteAll: vi.fn(async () => {}),
-  },
-  provider: {
-    removeBackground: vi.fn(async (input: Blob) => input),
-  },
-  transformer: {
-    flipHorizontalAsPng: vi.fn(async (input: Blob) => input),
-  },
-});
 
 const createForm = (token?: string) => {
   const form = new FormData();
@@ -67,12 +66,12 @@ const createForm = (token?: string) => {
 
 const createSecureApp = ({
   deps = createDeps(),
-  fetchImpl = vi.fn(),
+  fetchImpl = vi.fn<typeof fetch>(),
   turnstile = {},
 }: {
-  deps?: WorkerTestDeps;
+  deps?: ReturnType<typeof createDeps>;
   fetchImpl?: typeof fetch;
-  turnstile?: Record<string, unknown>;
+  turnstile?: TurnstileSecurityConfig;
 } = {}) => ({
   app: createApp({
     ...deps,
@@ -86,7 +85,7 @@ const createSecureApp = ({
         timeoutMs: 25,
         ...turnstile,
       },
-    } as never,
+    },
   }),
   deps,
   fetchImpl,
@@ -111,12 +110,12 @@ describe("turnstile abuse guard", () => {
 
   it("rejects timeout-or-duplicate siteverify results", async () => {
     const { app, deps } = createSecureApp({
-      fetchImpl: vi.fn(async () =>
+      fetchImpl: vi.fn<typeof fetch>(async () =>
         Response.json({
           success: false,
           "error-codes": ["timeout-or-duplicate"],
         }),
-      ) as typeof fetch,
+      ),
     });
 
     const response = await app.fetch(
@@ -133,13 +132,13 @@ describe("turnstile abuse guard", () => {
 
   it("rejects hostname mismatches", async () => {
     const { app } = createSecureApp({
-      fetchImpl: vi.fn(async () =>
+      fetchImpl: vi.fn<typeof fetch>(async () =>
         Response.json({
           success: true,
           hostname: "attacker.example",
           action: "upload",
         }),
-      ) as typeof fetch,
+      ),
     });
 
     const response = await app.fetch(
@@ -155,13 +154,13 @@ describe("turnstile abuse guard", () => {
 
   it("rejects action mismatches", async () => {
     const { app } = createSecureApp({
-      fetchImpl: vi.fn(async () =>
+      fetchImpl: vi.fn<typeof fetch>(async () =>
         Response.json({
           success: true,
           hostname: "edge-matte.ozby.dev",
           action: "signup",
         }),
-      ) as typeof fetch,
+      ),
     });
 
     const response = await app.fetch(
@@ -176,7 +175,7 @@ describe("turnstile abuse guard", () => {
   });
 
   it("fails loudly when a site key exists without a secret contract", async () => {
-    const fetchImpl = vi.fn();
+    const fetchImpl = vi.fn<typeof fetch>();
     const { app } = createSecureApp({
       fetchImpl,
       turnstile: {
@@ -199,9 +198,9 @@ describe("turnstile abuse guard", () => {
   it("rejects bounded siteverify timeouts", async () => {
     const abortError = Object.assign(new Error("aborted"), { name: "AbortError" });
     const { app, deps } = createSecureApp({
-      fetchImpl: vi.fn(async () => {
+      fetchImpl: vi.fn<typeof fetch>(async () => {
         throw abortError;
-      }) as typeof fetch,
+      }),
     });
 
     const response = await app.fetch(
@@ -218,13 +217,13 @@ describe("turnstile abuse guard", () => {
 
   it("accepts valid tokens, parses FormData once without cloning raw body, and allows processing to continue", async () => {
     const { app, deps, fetchImpl } = createSecureApp({
-      fetchImpl: vi.fn(async () =>
+      fetchImpl: vi.fn<typeof fetch>(async () =>
         Response.json({
           success: true,
           hostname: "edge-matte.ozby.dev",
           action: "upload",
         }),
-      ) as typeof fetch,
+      ),
     });
 
     const request = new Request("https://edge-matte.ozby.dev/api/jobs", {
@@ -242,7 +241,7 @@ describe("turnstile abuse guard", () => {
   });
 
   it("rejects oversized Turnstile multipart payloads via bodyLimit before parsing or calling siteverify", async () => {
-    const fetchImpl = vi.fn();
+    const fetchImpl = vi.fn<typeof fetch>();
     const { app, deps } = createSecureApp({ fetchImpl });
 
     const oversized = new Uint8Array(8 * 1024 * 1024 + 128 * 1024);
@@ -264,7 +263,7 @@ describe("turnstile abuse guard", () => {
   });
 
   it("rejects malformed multipart bodies on Turnstile-protected uploads with 400 invalid_request", async () => {
-    const fetchImpl = vi.fn();
+    const fetchImpl = vi.fn<typeof fetch>();
     const { app, deps } = createSecureApp({ fetchImpl });
 
     const response = await app.fetch(

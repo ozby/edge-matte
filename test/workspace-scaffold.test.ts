@@ -7,15 +7,19 @@ import { findRepoRoot } from "#scripts/lib/find-repo-root.ts";
 
 const root = findRepoRoot(import.meta.dirname);
 
-function readJson(relativePath: string): any {
-  return JSON.parse(readFileSync(resolve(root, relativePath), "utf8")) as any;
+interface PackageJsonContract {
+  scripts: Record<string, string>;
+}
+
+function readJson(relativePath: string): PackageJsonContract {
+  return JSON.parse(readFileSync(resolve(root, relativePath), "utf8")) as PackageJsonContract;
 }
 
 function readText(relativePath: string): string {
   return readFileSync(resolve(root, relativePath), "utf8");
 }
 
-test("root package.json keeps vp for recursive build and wp for quality lanes", () => {
+void test("root package.json keeps vp for recursive build and wp for quality lanes", () => {
   const pkg = readJson("package.json");
   assert.equal(
     pkg.scripts.build,
@@ -37,7 +41,7 @@ test("root package.json keeps vp for recursive build and wp for quality lanes", 
   }
 });
 
-test("required workspace config files exist", () => {
+void test("required workspace config files exist", () => {
   for (const file of [
     "pnpm-workspace.yaml",
     "tsconfig.json",
@@ -52,14 +56,14 @@ test("required workspace config files exist", () => {
   }
 });
 
-test("apps/workers/wrangler.toml declares ASSETS binding and production route", () => {
+void test("apps/workers/wrangler.toml declares ASSETS binding and production route", () => {
   const wrangler = readText("apps/workers/wrangler.toml");
   assert.match(wrangler, /binding\s*=\s*"ASSETS"/u);
   assert.match(wrangler, /edge-matte\.ozby\.dev/u);
   assert.match(wrangler, /custom_domain\s*=\s*true/u);
 });
 
-test("webpresso.config.ts wires the e2e host adapter", () => {
+void test("webpresso.config.ts wires the e2e host adapter", () => {
   const config = readText("webpresso.config.ts");
   assert.match(config, /hostAdapterModule/u);
   assert.match(config, /\.\/apps\/e2e\/src\/webpresso-host-adapter/u);
@@ -67,13 +71,13 @@ test("webpresso.config.ts wires the e2e host adapter", () => {
   assert.match(config, /metadataPath:\s*"infra\/release-metadata\.production\.json"/u);
 });
 
-test("configured e2e host adapter stays importable on the Node ESM surface", async () => {
+void test("configured e2e host adapter stays importable on the Node ESM surface", async () => {
   const moduleHref = pathToFileURL(resolve(root, "apps/e2e/src/webpresso-host-adapter.ts")).href;
   const module = await import(moduleHref);
   assert.equal(typeof module.buildExecutionPlan, "function");
 });
 
-test("webpresso.config.ts is the repo config, not a re-export of a legacy file", () => {
+void test("webpresso.config.ts is the repo config, not a re-export of a legacy file", () => {
   const config = readText("webpresso.config.ts");
   assert.match(config, /export const webpressoConfig/u);
   // Regression guard. This file used to re-export agentKitConfig from
@@ -84,7 +88,7 @@ test("webpresso.config.ts is the repo config, not a re-export of a legacy file",
   assert.equal(existsSync(resolve(root, "agent-kit.config.ts")), false);
 });
 
-test("deprecated local setup scaffolds are absent from the repo", () => {
+void test("deprecated local setup scaffolds are absent from the repo", () => {
   const pkg = readJson("package.json");
   assert.equal(
     existsSync(resolve(root, ".github/actions", ["setup", "webpresso"].join("-"), "action.yml")),
@@ -94,7 +98,7 @@ test("deprecated local setup scaffolds are absent from the repo", () => {
   assert.equal(pkg.scripts.postinstall, undefined);
 });
 
-test("apps/e2e exposes smoke suite manifest wiring", () => {
+void test("apps/e2e exposes smoke suite manifest wiring", () => {
   const manifest = readText("apps/e2e/src/e2e-suite-manifest.ts");
   assert.match(manifest, /id:\s*['"]smoke['"]/u);
   assert.match(manifest, /journeys\/smoke\.smoke\.test\.ts/u);
@@ -102,7 +106,7 @@ test("apps/e2e exposes smoke suite manifest wiring", () => {
   assert.ok(existsSync(resolve(root, "apps/e2e/src/webpresso-host-adapter.ts")));
 });
 
-test("secret onboarding docs exist without forbidden local secret files", () => {
+void test("secret onboarding docs exist without forbidden local secret files", () => {
   assert.ok(existsSync(resolve(root, "docs/secrets.md")));
   assert.ok(existsSync(resolve(root, ".env.example")));
   for (const forbidden of [".dev.vars", ".dev.vars.example", ".env", ".env.local"]) {
@@ -110,7 +114,7 @@ test("secret onboarding docs exist without forbidden local secret files", () => 
   }
 });
 
-test(".prettierignore protects AGENTS.md and blueprints from formatter digest drift", () => {
+void test(".prettierignore protects AGENTS.md and blueprints from formatter digest drift", () => {
   const entries = readText(".prettierignore")
     .split(/\r?\n/u)
     .map((line) => line.trim())
@@ -122,7 +126,7 @@ test(".prettierignore protects AGENTS.md and blueprints from formatter digest dr
   );
 });
 
-test("client and worker share the cf-turnstile-response multipart field name", () => {
+void test("client and worker share the cf-turnstile-response multipart field name", () => {
   const clientApi = readText("apps/client/src/api.ts");
   const workerGuard = readText("apps/workers/src/adapters/hono/abuse-guard.ts");
   assert.match(clientApi, /"cf-turnstile-response"/u);

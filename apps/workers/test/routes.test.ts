@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createApp } from "#adapters/hono/app";
 import { createImageJob } from "#core/image-job";
 import { MAX_UPLOAD_BYTES } from "#core/process-image-job";
-import { createWorkerApp } from "#index";
+import workerEntry, { createWorkerApp, getOrCreateWorkerApp, type WorkerEnv } from "#index";
 
 const PNG_BYTES = Uint8Array.of(
   0x89,
@@ -350,5 +350,80 @@ describe("worker routes", () => {
     expect(await streamedRes.json()).toEqual({ error: { code: "file_too_large" } });
     expect(repoGet).not.toHaveBeenCalled();
     expect(deleteAll).not.toHaveBeenCalled();
+  });
+
+  it("reuses cached worker apps per env identity, isolates distinct env instances, forwards ctx, and returns 502 on missing IMAGES", async () => {
+    const createBucket = (): R2Bucket =>
+      ({
+        put: vi.fn<() => Promise<null>>(async () => null),
+        get: vi.fn<() => Promise<null>>(async () => null),
+        delete: vi.fn<() => Promise<void>>(async () => undefined),
+      }) as unknown as R2Bucket;
+
+    const envA: WorkerEnv = {
+      APP_ORIGIN: "https://edge-matte.ozby.dev",
+      IMAGES_BUCKET: createBucket(),
+      ASSETS: {
+        fetch: vi.fn<() => Promise<Response>>(async () => new Response("ok")),
+        connect: (() => {
+          throw new Error("unused");
+        }) as Fetcher["connect"],
+      },
+      TURNSTILE_SITE_KEY: "site_a",
+      TURNSTILE_SECRET_KEY: "secret_a",
+    };
+    const envB: WorkerEnv = {
+      ...envA,
+      TURNSTILE_SITE_KEY: "site_b",
+      TURNSTILE_SECRET_KEY: "secret_b",
+    };
+
+    expect(getOrCreateWorkerApp(envA)).toBe(getOrCreateWorkerApp(envA));
+    expect(getOrCreateWorkerApp(envA)).not.toBe(getOrCreateWorkerApp(envB));
+
+    const ctx = {
+      waitUntil: vi.fn<(promise: Promise<unknown>) => void>(),
+      passThroughOnException: vi.fn<() => void>(),
+      props: {},
+    } as unknown as ExecutionContext;
+
+    const resA = await workerEntry.fetch(
+      new Request("https://edge-matte.ozby.dev/api/security-config"),
+      envA,
+      ctx,
+    );
+    expect(resA.status).toBe(200);
+    expect(await resA.json()).toMatchObject({ turnstile: { siteKey: "site_a" } });
+
+    const resB = await workerEntry.fetch(
+      new Request("https://edge-matte.ozby.dev/api/security-config"),
+      envB,
+      ctx,
+    );
+    expect(resB.status).toBe(200);
+    expect(await resB.json()).toMatchObject({ turnstile: { siteKey: "site_b" } });
+
+    const noImagesEnv: WorkerEnv = {
+      APP_ORIGIN: "https://edge-matte.ozby.dev",
+      IMAGES_BUCKET: createBucket(),
+      ASSETS: envA.ASSETS,
+    };
+    const form = new FormData();
+    form.set("file", new File([PNG_BYTES], "sample.png", { type: "image/png" }));
+    const missingImagesRes = await workerEntry.fetch(
+      new Request("https://edge-matte.ozby.dev/api/jobs", { method: "POST", body: form }),
+      noImagesEnv,
+      ctx,
+    );
+    expect(missingImagesRes.status).toBe(502);
+    expect(await missingImagesRes.json()).toEqual({
+      error: { code: "background_provider_failed" },
+    });
+
+    const encodedBadIdRes = await createWorkerApp().fetch(
+      new Request("https://edge-matte.ozby.dev/api/jobs/job%2Fbad"),
+    );
+    expect(encodedBadIdRes.status).toBe(404);
+    expect(await encodedBadIdRes.json()).toEqual({ error: { code: "image_not_found" } });
   });
 });

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-test("harness gate suite manifest declares deterministic held-in and held-out suites", () => {
+void test("harness gate suite manifest declares deterministic held-in and held-out suites", () => {
   assert.equal(
     readFileSync("harness-gate/suites.yaml", "utf8"),
     `version: 1
