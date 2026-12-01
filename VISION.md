@@ -1,6 +1,6 @@
 ---
 type: vision
-last_updated: 2026-05-27
+last_updated: 2026-12-01
 ---
 
 # EdgeMatte Vision
@@ -9,7 +9,7 @@ EdgeMatte is a public, Cloudflare-native reference app for image matting: upload
 
 ## The problem
 
-Small teams often need image-processing flows but end up with ad hoc scripts that are hard to deploy, hard to reason about, and unsafe around credentials/artifact lifecycle. Interview-style demos usually prove only a single transform, not a production-shaped flow with storage, status, cleanup, and deployment discipline. EdgeMatte exists to show a thin but real end-to-end pipeline that is understandable, testable, and deployable at the edge.
+Small teams often need image-processing flows but end up with ad hoc scripts that are hard to deploy, hard to reason about, and unsafe around credentials/artifact lifecycle. Minimal demos usually prove only a single transform, not a production-shaped flow with storage, status, cleanup, and deployment discipline. EdgeMatte exists to show a thin but real end-to-end pipeline that is understandable, testable, and deployable at the edge.
 
 ## North star
 

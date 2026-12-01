@@ -23,18 +23,45 @@ export interface ProcessImageJobDeps {
 export const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 export const BACKGROUND_REMOVAL_DEADLINE_MS = 10_000;
 
+const PNG_MAGIC = Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
+const JPEG_MAGIC = Uint8Array.of(0xff, 0xd8, 0xff);
+const RIFF_MAGIC = Uint8Array.of(0x52, 0x49, 0x46, 0x46);
+const WEBP_MAGIC = Uint8Array.of(0x57, 0x45, 0x42, 0x50);
+
+const hasPrefixAt = (bytes: Uint8Array, prefix: Uint8Array, offset = 0): boolean => {
+  if (bytes.byteLength < offset + prefix.byteLength) {
+    return false;
+  }
+  for (let i = 0; i < prefix.byteLength; i += 1) {
+    if (bytes[offset + i] !== prefix[i]) {
+      return false;
+    }
+  }
+  return true;
+};
+
+const matchesDeclaredMimeMagic = (mimeType: string, header: Uint8Array): boolean => {
+  switch (mimeType) {
+    case "image/png":
+      return hasPrefixAt(header, PNG_MAGIC);
+    case "image/jpeg":
+      return hasPrefixAt(header, JPEG_MAGIC);
+    case "image/webp":
+      return hasPrefixAt(header, RIFF_MAGIC, 0) && hasPrefixAt(header, WEBP_MAGIC, 8);
+    default:
+      return false;
+  }
+};
+
 const assertSupportedFile = async (file: File): Promise<void> => {
   if (file.size > MAX_UPLOAD_BYTES) {
     throw fileTooLargeError();
   }
-  if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+  if (file.type !== "image/png" && file.type !== "image/jpeg" && file.type !== "image/webp") {
     throw unsupportedMediaTypeError();
   }
-  const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
-  const isPng = bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
-  const isJpeg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
-  const isWebp = bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46;
-  if (!(isPng || isJpeg || isWebp)) {
+  const header = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  if (!matchesDeclaredMimeMagic(file.type, header)) {
     throw unsupportedMediaTypeError();
   }
 };
@@ -49,9 +76,6 @@ const withStatus = (
   errorCode,
   updatedAt: new Date().toISOString(),
 });
-
-const shouldCleanupArtifacts = (status: ImageJob["status"]): boolean =>
-  status === "removing_background" || status === "flipping";
 
 const removeBackgroundWithDeadline = async (
   file: File,
@@ -92,45 +116,54 @@ export const processImageJob = async (
 ): Promise<ProcessImageJobResult> => {
   await assertSupportedFile(command.file);
   const { job: initialJob, deleteToken } = await createImageJob({ appOrigin: command.appOrigin });
-  let job = initialJob;
+  let job = withStatus(initialJob, "uploading");
   await deps.repository.create(job);
 
-  try {
-    job = withStatus(job, "uploading");
-    await deps.repository.update(job);
-    await deps.objectStore.putOriginal(job, command.file);
+  let activeOperation: "storage" | "removing_background" | "flipping" = "storage";
+  let originalUploaded = false;
+  let readyCommitEntered = false;
 
-    job = withStatus(job, "removing_background");
-    await deps.repository.update(job);
+  try {
+    await deps.objectStore.putOriginal(job, command.file);
+    originalUploaded = true;
+
+    activeOperation = "removing_background";
     const cutout = await removeBackgroundWithDeadline(
       command.file,
       deps.provider,
       deps.backgroundRemovalDeadlineMs ?? BACKGROUND_REMOVAL_DEADLINE_MS,
     );
 
-    job = withStatus(job, "flipping");
-    await deps.repository.update(job);
+    activeOperation = "flipping";
     const transformed = await deps.transformer.flipHorizontalAsPng(cutout);
 
+    activeOperation = "storage";
     await deps.objectStore.putProcessed(job, transformed, "image/png");
+
+    readyCommitEntered = true;
     job = withStatus(job, "ready");
     await deps.repository.update(job);
     return { job, deleteToken };
   } catch (error) {
-    const failedStage = job.status;
+    if (readyCommitEntered) {
+      throw error instanceof AppError
+        ? error
+        : new AppError(500, "storage_failed", "failed to commit ready job metadata");
+    }
+
     const code =
       error instanceof AppError
         ? error.code
-        : failedStage === "flipping"
+        : activeOperation === "flipping"
           ? "image_transform_failed"
-          : failedStage === "removing_background"
+          : activeOperation === "removing_background"
             ? "background_provider_failed"
             : "storage_failed";
     job = withStatus(job, "failed", code);
-    await deps.repository.update(job);
+    await deps.repository.update(job).catch(() => undefined);
 
-    if (shouldCleanupArtifacts(failedStage)) {
-      await deps.objectStore.deleteAll(job);
+    if (originalUploaded) {
+      await deps.objectStore.deleteAll(job).catch(() => undefined);
     }
 
     throw error;

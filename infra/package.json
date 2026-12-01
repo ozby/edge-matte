@@ -5,7 +5,7 @@
   "scripts": {
     "preview": "pulumi preview",
     "up": "pulumi up",
-    "test": "wp test --file vitest.config.ts",
+    "test": "wp test",
     "check-types": "wp typecheck"
   },
   "dependencies": {

@@ -3,7 +3,7 @@ type: guide
 title: EdgeMatte Architecture
 status: draft
 created: 2026-05-27
-last_updated: 2026-05-29
+last_updated: 2026-12-01
 ---
 
 # Architecture
@@ -24,7 +24,7 @@ flowchart LR
 
     subgraph WORKER[Cloudflare Worker + Static Assets]
         ASSETS[Workers Static Assets<br/>SPA shell]
-        ROUTES[Hono route adapter<br/>/api/jobs /r/:id /i/:id /i/:id/original /health<br/>/internal/raw/segment-tmp/*]
+        ROUTES[Hono route adapter<br/>/api/jobs /r/:id /i/:id /i/:id/original /health /api/security-config]
         CORE[Pure processImageJob core]
         ROUTES --> CORE
         ROUTES --> ASSETS
@@ -35,18 +35,14 @@ flowchart LR
     CORE --> JOBPORT[JobRepository port]
     CORE --> STOREPORT[ImageObjectStore port]
 
-    BGPORT --> CFSEG[CfImageSegmentProvider<br/>cf.image segment via sub-request]
-    CFSEG --> ROUTES
-    IMGPORT --> CFIMG[Cloudflare Images binding adapter<br/>env.IMAGES flip=h]
+    BGPORT --> CFSEG[CfImageSegmentProvider<br/>env.IMAGES segment=foreground + 2048px scale-down + PNG matte cleanup]
+    IMGPORT --> CFIMG[CloudflareImagesTransformer<br/>env.IMAGES flip=h]
     JOBPORT --> R2[(R2 jobs/*.json)]
     STOREPORT --> R2BLOBS[(R2 image objects)]
-    CFSEG --> R2BLOBS
-    CFIMG --> R2BLOBS
 ```
 
-The first implementation runs the processing runner inline. Queue mode is a
-promotion adapter only; it should land after inline provider behavior proves a
-real need for reliable out-of-band execution.
+The v1 implementation runs inline within the Worker request. Queue mode remains
+an optional adapter boundary if out-of-band execution is later required.
 
 ## Runtime request path
 
@@ -54,23 +50,21 @@ real need for reliable out-of-band execution.
 flowchart TD
     START[User selects one image] --> CLIENT_VALIDATE[Client-side size/type preview]
     CLIENT_VALIDATE --> POST[POST /api/jobs multipart/form-data]
-    POST --> LIMIT[Hono bodyLimit]
-    LIMIT --> MAGIC[Magic-byte + MIME validation]
-    MAGIC --> JOB_CREATE[Create ImageJob + delete token]
+    POST --> LIMIT[Hono bodyLimit 8 MiB]
+    LIMIT --> MAGIC[Exact MIME + magic-byte validation]
+    MAGIC --> JOB_CREATE[Create ImageJob + persist status=uploading]
     JOB_CREATE --> STORE_ORIGINAL[(R2 original object)]
-    STORE_ORIGINAL --> BG_STATUS[status=removing_background]
-    BG_STATUS --> BG_CALL[Provider remove background<br/>deadline bounded]
-    BG_CALL --> FLIP_STATUS[status=flipping]
-    FLIP_STATUS --> FLIP[Cloudflare Images binding<br/>env.IMAGES flip=h]
+    STORE_ORIGINAL --> BG_CALL[Provider remove background<br/>2048px scale-down + bounded matte cleanup + 10s deadline]
+    BG_CALL --> FLIP[Cloudflare Images binding<br/>env.IMAGES flip=h]
     FLIP --> STORE_PROCESSED[(R2 processed object)]
-    STORE_PROCESSED --> READY[status=ready resultUrl + raw image URLs available]
+    STORE_PROCESSED --> READY[Update job status=ready]
     READY --> RESPONSE[201 id/status/resultUrl/imageUrl/originalImageUrl/deleteToken/pollUrl]
 
     LIMIT -->|too large| ERR_413[413 file_too_large]
     MAGIC -->|unsupported/spoofed| ERR_415[415 unsupported_media_type]
     BG_CALL -->|timeout/provider error| FAIL_PROVIDER[failed background_provider_failed]
     FLIP -->|transform error| FAIL_TRANSFORM[failed image_transform_failed]
-    FAIL_PROVIDER --> CLEANUP[Best-effort orphan cleanup]
+    FAIL_PROVIDER --> CLEANUP[Update status=failed + best-effort blob cleanup]
     FAIL_TRANSFORM --> CLEANUP
 ```
 
@@ -100,6 +94,7 @@ classDiagram
       <<interface>>
       +putOriginal(job, file)
       +putProcessed(job, body, contentType)
+      +getOriginal(id) Response
       +getProcessed(id) Response
       +deleteAll(job)
     }
@@ -110,36 +105,43 @@ classDiagram
     ProcessImageJob --> ImageObjectStore
 
     BackgroundRemovalProvider <|.. CfImageSegmentProvider
-    BackgroundRemovalProvider <|.. MockProvider
+    BackgroundRemovalProvider <|.. MockBackgroundRemovalProvider
     ImageTransformer <|.. CloudflareImagesTransformer
     ImageTransformer <|.. MockTransformer
     JobRepository <|.. R2JobRepository
     ImageObjectStore <|.. R2ImageObjectStore
 ```
 
-This is the DRY/SOLID boundary: HTTP, provider APIs, image transforms, and R2
-never leak into the pure pipeline core.
+HTTP, provider APIs, image transforms, and R2 stay outside the pure pipeline
+core.
 
-The image-transform adapter is concrete at the principal level: the horizontal
-flip runs through the Cloudflare Images **Workers binding** rather than a vague
-remote-URL-only assumption. The port returns a `Blob`; the adapter resolves the
-CF Images response to bytes internally:
+Both production image adapters stream through the Cloudflare Images **Workers
+binding** (`env.IMAGES`):
 
 ```ts
-const result = await env.IMAGES.input(cutoutStream)
+const segmented = await env.IMAGES.input(uploadStream)
+  .transform({ segment: "foreground", width: 2048, height: 2048, fit: "scale-down" })
+  .output({ format: "image/png" });
+const cleaned = await cleanPngMatteEdges(await (await segmented.response()).blob());
+
+const flipped = await env.IMAGES.input(cleaned.stream())
   .transform({ flip: "h" })
   .output({ format: "image/png" });
-return (await result.response()).blob();
 ```
 
-That keeps the brief’s order exact:
+### Isolate memory envelope
 
-1. upload one image
-2. remove background through a third-party provider
-3. flip the cutout horizontally
-4. host the canonical result page at `https://edge-matte.ozby.dev/r/:id`
-   with raw artifacts at `/i/:id` and `/i/:id/original`
-5. delete original object, processed object, and metadata with the delete token
+Cloudflare Workers isolates enforce a 128 MB memory ceiling. `CfImageSegmentProvider`
+caps segmentation output at `2048x2048` (`fit: "scale-down"`), and
+`cleanPngMatteEdges` inspects the 33-byte PNG `IHDR` slice before buffering or
+inflating `IDAT`:
+
+- Only non-interlaced 8-bit RGB/RGBA PNGs within `4,194,304` pixels (`2048x2048`,
+  `16 MiB` RGBA) enter pixel-level edge cleanup; other valid PNG encodings pass
+  through untouched.
+- `DecompressionStream("deflate")` output is capped at `height * (1 + width * channels)`
+  bytes and unfiltered with a two-row scratch buffer, keeping single-request peak
+  buffers near `~32 MiB` within the shared 128 MB isolate budget.
 
 ## Upload sequence
 
@@ -150,23 +152,25 @@ sequenceDiagram
     participant API as Hono Worker
     participant Core as processImageJob
     participant R2 as R2 bucket
-    participant BG as Background provider
-    participant IMG as Cloudflare Images binding
+    participant BG as CfImageSegmentProvider
+    participant IMG as CloudflareImagesTransformer
 
     U->>UI: Select image
     UI->>UI: Preview + client validation
     UI->>API: POST /api/jobs
-    API->>API: bodyLimit + parse multipart
-    API->>Core: command + Cloudflare/provider adapters
-    Core->>Core: validate type, size, magic bytes
-    Core->>R2: Put original + job metadata
-    Core->>BG: Remove background with deadline
-    BG-->>Core: Cutout image
+    API->>API: bodyLimit + Turnstile guard + parse multipart
+    API->>Core: command + Cloudflare adapters
+    Core->>Core: validate size + exact MIME/magic bytes
+    Core->>R2: Create jobs/{id}.json (status=uploading)
+    Core->>R2: Put images/{id}/original
+    Core->>BG: Remove background (10s deadline)
+    BG-->>Core: Cleaned PNG cutout
     Core->>IMG: Transform cutout via env.IMAGES flip=h
-    IMG-->>Core: Flipped image stream
-    Core->>R2: Put processed + update job ready
+    IMG-->>Core: Flipped PNG blob
+    Core->>R2: Put images/{id}/processed
+    Core->>R2: Update jobs/{id}.json (status=ready)
     Core-->>API: Public job + delete token
-    API-->>UI: resultUrl + imageUrl + originalImageUrl + deleteToken + pollUrl
+    API-->>UI: 201 resultUrl + imageUrl + originalImageUrl + deleteToken + pollUrl
     UI->>UI: history.replaceState('/r/:id')
     UI->>API: GET /i/:id + GET /i/:id/original
     API->>R2: Read processed + original objects
@@ -178,28 +182,25 @@ sequenceDiagram
 ```mermaid
 stateDiagram-v2
     [*] --> validating
-    validating --> failed: invalid upload
-    validating --> uploading: accepted image
-    uploading --> failed: R2 write failed
-    uploading --> removing_background: original stored
-    removing_background --> failed: provider timeout/error
-    removing_background --> flipping: cutout returned
-    flipping --> failed: transform failed
-    flipping --> ready: processed stored
+    validating --> failed: invalid upload (in-memory only)
+    validating --> uploading: accepted image (persisted)
+    uploading --> failed: storage / provider / transform error
+    uploading --> ready: original + processed stored
     ready --> deleted: valid delete token
-    failed --> deleted: valid delete token / cleanup
+    failed --> deleted: R2 lifecycle expiration
     deleted --> [*]
 ```
 
-`validating` is the initial in-memory status only. Upload rejections
-(size, MIME, magic-byte) throw in `assertSupportedFile` **before** a job is
-persisted, so the `validating --> failed` edge is the logical lifecycle, not a
-stored `failed` record — no orphan metadata is written for a rejected upload.
-A persisted `failed` job is only produced once processing has begun
-(`uploading` onward).
+Upload rejections (size, MIME, magic-byte) throw in `assertSupportedFile`
+**before** any R2 write. Accepted inline jobs perform two metadata writes on
+success: `create(uploading)` before storing the original blob and `update(ready)`
+after storing the processed PNG. Pre-commit failures record `status="failed"`
+and delete blobs best-effort; if the terminal `ready` metadata write itself
+throws, stored blobs are preserved so a potentially committed `ready` record
+never loses its objects.
 
-Only safe status values and coarse error codes are exposed publicly. Provider
-payloads, internal stack traces, object keys, and token hashes stay private.
+Only safe status values and coarse error codes are exposed publicly. Internal
+error details, object keys, and token hashes stay private.
 
 ## Storage layout
 
@@ -208,30 +209,28 @@ flowchart TD
     ID[job id job_...] --> META[jobs/{id}.json<br/>ImageJob metadata]
     ID --> ORIGINAL[images/{id}/original<br/>source upload]
     ID --> PROCESSED[images/{id}/processed<br/>background removed + flipped]
-    TMP[segment-tmp/{ts}-{rand}<br/>transient blob for cf.image sub-request<br/>deleted in CfImageSegmentProvider.finally]
 
-    META --> SAFE[PublicJobResponse<br/>id status resultUrl imageUrl originalImageUrl timestamps errorCode]
+    META --> SAFE[PublicImageJob<br/>id status resultUrl imageUrl originalImageUrl pollUrl timestamps errorCode]
     META --> SECRET[Private fields<br/>deleteTokenHash object keys]
-    ORIGINAL --> CLEANUP[deleteAll]
+    ORIGINAL --> CLEANUP[deleteAll + R2 lifecycle rules]
     PROCESSED --> CLEANUP
     META --> CLEANUP
 ```
 
-R2 is the only persistence layer in v1. This avoids a database while still making
-artifact lifecycle explicit and testable.
+R2 is the sole persistence layer in v1. Pulumi configures `expire-stale-job-metadata`
+(`jobs/`) and `expire-stale-image-objects` (`images/`) lifecycle rules as a
+safety net for uncollected or failed artifacts.
 
-## Principal requirement traceability
+## System invariants
 
-| task.pdf requirement                       | Architecture contract                                                                                                                                     |
+| Requirement                                | Implementation contract                                                                                                                                   |
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Upload a single image                      | `POST /api/jobs` accepts exactly one multipart file after client + server validation.                                                                     |
-| Remove background via third-party service  | `BackgroundRemovalProvider` port with `CfImageSegmentProvider` production adapter (Cloudflare's BiRefNet via the `cf.image segment` CDN transform).       |
-| Flip horizontally after background removal | `ImageTransformer` port with Cloudflare Images Workers binding adapter using `flip=h`.                                                                    |
+| Upload a single image                      | `POST /api/jobs` accepts one multipart file up to 8 MiB with exact MIME + magic-byte verification (`PNG`, `JPEG`, `RIFF....WEBP`).                        |
+| Remove background at the edge              | `BackgroundRemovalProvider` port with `CfImageSegmentProvider` (`env.IMAGES` `segment: "foreground"`, `2048px` `scale-down`, bounded PNG matte cleanup).  |
+| Flip horizontally after background removal | `ImageTransformer` port with `CloudflareImagesTransformer` (`env.IMAGES` `flip: "h"`).                                                                    |
 | Host processed image online at unique URL  | Worker serves canonical `GET /r/:id` result pages plus no-store raw `GET /i/:id` and `GET /i/:id/original` image routes on `https://edge-matte.ozby.dev`. |
-| Delete uploaded and processed images       | `DELETE /api/jobs/:id` deletes original object, processed object, and job metadata.                                                                       |
-| Backend must be TypeScript                 | Worker/core/adapters are TypeScript-only surfaces.                                                                                                        |
-| Full stack deployed online                 | Worker + static assets deploy together to `edge-matte.ozby.dev`.                                                                                          |
-| Code shared in GitHub repository           | Blueprint/release flow assumes public GitHub review target.                                                                                               |
+| Delete uploaded and processed images       | `DELETE /api/jobs/:id` verifies `deleteToken` against `deleteTokenHash` in constant time and deletes original, processed, and metadata objects.           |
+| TypeScript full-stack deployment           | Worker, pure core, adapters, SPA client, and Pulumi infrastructure are strict TypeScript deployed to `edge-matte.ozby.dev`.                               |
 
 ## Delete flow
 
@@ -239,18 +238,15 @@ artifact lifecycle explicit and testable.
 sequenceDiagram
     participant UI as Browser / SPA
     participant API as Hono Worker
-    participant Core as deleteJob
+    participant Core as verifyDeleteToken
     participant R2 as R2 bucket
 
     UI->>API: DELETE /api/jobs/:id { deleteToken }
-    API->>Core: id + deleteToken
-    Core->>R2: Read jobs/{id}.json
-    Core->>Core: SHA-256 hash(deleteToken)
+    API->>R2: Read jobs/{id}.json
+    API->>Core: Constant-time SHA-256 digest compare
     alt token valid
-        Core->>R2: Delete original object
-        Core->>R2: Delete processed object
-        Core->>R2: Delete job metadata
-        Core-->>API: deleted
+        API->>R2: Delete original + processed objects
+        API->>R2: Delete job metadata
         API-->>UI: 204 No Content
     else token invalid
         API-->>UI: 401 invalid_delete_token
@@ -266,13 +262,13 @@ v1 has no user accounts.
 
 ```mermaid
 flowchart TD
-    DEV[Developer / CI] --> VP[vite-plus scripts<br/>vp check / vp fmt / wp run test]
+    DEV[Developer / CI] --> VP[vite-plus scripts<br/>vp check / vp fmt / vp run test]
     DEV --> WP[Webpresso app CLI<br/>wp setup / wp audit]
     DEV --> MCP[Webpresso MCP tools<br/>wp_audit / structured verification lanes]
 
     VP --> UNIT[Unit + route tests]
-    UNIT --> WORKERS[Cloudflare Workers pool tests]
-    UNIT --> REACT[React/jsdom tests]
+    UNIT --> WORKERS[Cloudflare Workers pool + Node forks tests]
+    UNIT --> CLIENT[Framework-free DOM tests / happy-dom]
 
     WP --> E2E[Webpresso E2E host adapter]
     E2E --> MANIFEST[apps/e2e suite manifest]
@@ -294,13 +290,13 @@ flowchart TD
 The three hermetic suites (`upload-delete-contract`, `smoke`, `upload-delete`)
 gate every PR via the CI `e2e` job using `wrangler dev` + `E2E_MOCK_PIPELINE:1`
 — no secrets, deterministic. `production-journey` runs post-deploy against live
-prod and is the only suite that asserts the real `cf.image` transform (output
+prod and is the only suite that asserts the live Workers Images transform (output
 bytes differ from input); the mock pipeline is a pass-through and cannot.
 
 Quality gates are adopted from the Webpresso/IngestLens pattern rather than
-reinvented locally. EdgeMatte should keep only project-specific journey files and
-suite registration in `apps/e2e`; execution planning, structured QA lanes,
-formatting, test presets, and blueprint audits come from the Webpresso app and vite-plus.
+reinvented locally. EdgeMatte keeps project-specific journey files and suite
+registration in `apps/e2e`; execution planning, structured QA lanes, formatting,
+test presets, and blueprint audits come from the Webpresso app and vite-plus.
 
 ## Infrastructure deployment ownership
 
@@ -328,7 +324,7 @@ flowchart LR
     WRANGLER --> ROUTES[custom_domain=true route]
 
     WORKER --> R2
-    WORKER --> PROVIDER[Background provider API]
+    WORKER --> IMAGES[Cloudflare Images binding]
 ```
 
 Boundary rule: Pulumi owns durable infrastructure. Wrangler owns Worker-scoped
@@ -337,8 +333,8 @@ are separate Worker names (`edge-matte-preview-main` and
 `edge-matte-preview-pr-<n>`) with `workers_dev = false` and custom-domain routes
 managed by the preview deploy script: `preview-main.edge-matte.ozby.dev` for
 main and `preview-pr-<n>.edge-matte.ozby.dev` for pull requests. Production
-remains the stable `edge-matte` Worker and `edge-matte.ozby.dev` route. Provider
-secret values live in Cloudflare, not GitHub.
+remains the stable `edge-matte` Worker and `edge-matte.ozby.dev` route. Secret
+values live in the configured secret provider and Cloudflare, not GitHub files.
 
 ## Optional queue execution
 
@@ -358,8 +354,8 @@ flowchart TD
     STATUS --> UI[Status timeline]
 ```
 
-Queue mode reuses the same ports and `processImageJob` core. It is valuable only
-after inline mode proves that provider latency/reliability requires it.
+Queue mode reuses the same ports and `processImageJob` core if provider latency
+or batch workloads ever require asynchronous execution.
 
 ## Governance
 

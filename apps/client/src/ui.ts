@@ -172,7 +172,7 @@ export const createUi = (mount: HTMLElement): UiElements => {
           </p>
           <nav class="site-footer__links" aria-label="Ozby network links">
             <a href="https://github.com/ozby" target="_blank" rel="noopener noreferrer">GitHub</a>
-            <a href="http://linkedin.com/in/ozberk-ercin/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+            <a href="https://www.linkedin.com/in/ozberk-ercin/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
           </nav>
         </div>
       </footer>
