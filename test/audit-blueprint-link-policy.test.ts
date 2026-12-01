@@ -7,7 +7,7 @@ import test from "node:test";
 import {
   collectBlueprintLinkViolations,
   validateMarkdownLinkTarget,
-} from "../scripts/lib/audit-blueprint-link-policy.ts";
+} from "#scripts/lib/audit-blueprint-link-policy.ts";
 
 const scriptPath = resolve("scripts/audit-blueprint-link-policy.ts");
 
@@ -22,7 +22,7 @@ function withTempBlueprintDir(run: (root: string, blueprintDir: string) => void)
   }
 }
 
-test("validateMarkdownLinkTarget accepts relative and cross-repo links", () => {
+void test("validateMarkdownLinkTarget accepts relative and cross-repo links", () => {
   assert.equal(validateMarkdownLinkTarget("#section"), null);
   assert.equal(validateMarkdownLinkTarget("./completed/foo.md"), null);
   assert.equal(validateMarkdownLinkTarget("../../docs/architecture.md"), null);
@@ -35,7 +35,7 @@ test("validateMarkdownLinkTarget accepts relative and cross-repo links", () => {
   );
 });
 
-test("validateMarkdownLinkTarget rejects local file and same-repo GitHub URLs", () => {
+void test("validateMarkdownLinkTarget rejects local file and same-repo GitHub URLs", () => {
   const fileScheme = validateMarkdownLinkTarget("file:../docs/architecture.md");
   assert.ok(fileScheme);
   assert.match(fileScheme, /local file link target/);
@@ -51,7 +51,7 @@ test("validateMarkdownLinkTarget rejects local file and same-repo GitHub URLs", 
   assert.match(absolutePath, /absolute path link target/);
 });
 
-test("collectBlueprintLinkViolations scans all blueprint markdown files", () => {
+void test("collectBlueprintLinkViolations scans all blueprint markdown files", () => {
   withTempBlueprintDir((root, blueprintDir) => {
     writeFileSync(join(blueprintDir, "good.md"), "[Architecture](../../docs/architecture.md)\n");
     writeFileSync(
@@ -70,7 +70,7 @@ test("collectBlueprintLinkViolations scans all blueprint markdown files", () => 
   });
 });
 
-test("collectBlueprintLinkViolations flags file scheme targets", () => {
+void test("collectBlueprintLinkViolations flags file scheme targets", () => {
   withTempBlueprintDir((root, blueprintDir) => {
     writeFileSync(join(blueprintDir, "bad.md"), "[Docs](file:../docs/architecture.md)\n");
 
@@ -80,7 +80,7 @@ test("collectBlueprintLinkViolations flags file scheme targets", () => {
   });
 });
 
-test("collectBlueprintLinkViolations flags bare file scheme mentions outside links", () => {
+void test("collectBlueprintLinkViolations flags bare file scheme mentions outside links", () => {
   withTempBlueprintDir((root, blueprintDir) => {
     writeFileSync(
       join(blueprintDir, "bad.md"),
@@ -93,7 +93,7 @@ test("collectBlueprintLinkViolations flags bare file scheme mentions outside lin
   });
 });
 
-test("repo blueprint link audit passes", () => {
+void test("repo blueprint link audit passes", () => {
   const result = spawnSync("bun", [scriptPath], {
     cwd: resolve("."),
     encoding: "utf8",

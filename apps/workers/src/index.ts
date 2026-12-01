@@ -1,4 +1,5 @@
 import { createApp } from "./adapters/hono/app";
+import type { ImagesBinding as AdapterImagesBinding } from "./adapters/cloudflare/images-binding";
 import { CfImageSegmentProvider } from "./adapters/cloudflare/cf-image-segment-provider";
 import { CloudflareImagesTransformer } from "./adapters/cloudflare/images-transformer";
 import { MockBackgroundRemovalProvider } from "./adapters/cloudflare/mock-background-removal-provider";
@@ -7,8 +8,8 @@ import { R2ImageObjectStore } from "./adapters/cloudflare/r2-image-object-store"
 import { R2JobRepository } from "./adapters/cloudflare/r2-job-repository";
 import type { ProcessImageJobDeps } from "./core/process-image-job";
 
-type WorkerEnv = Env & {
-  IMAGES?: unknown;
+export type WorkerEnv = Omit<Env, "IMAGES"> & {
+  IMAGES?: AdapterImagesBinding;
   E2E_MOCK_PIPELINE?: string;
   TURNSTILE_SITE_KEY?: string;
   TURNSTILE_SECRET_KEY?: string;
@@ -135,15 +136,27 @@ export const createWorkerApp = (env?: WorkerEnv) => {
     securityConfig: toSecurityConfig(env),
     provider: useExplicitMockPipeline
       ? new MockBackgroundRemovalProvider()
-      : new CfImageSegmentProvider((env.IMAGES ?? null) as never),
+      : new CfImageSegmentProvider(env.IMAGES ?? null),
     transformer: useExplicitMockPipeline
       ? new MockTransformer()
-      : new CloudflareImagesTransformer((env.IMAGES ?? null) as never),
+      : new CloudflareImagesTransformer(env.IMAGES ?? null),
   });
 };
 
+const workerAppCache = new WeakMap<WorkerEnv, ReturnType<typeof createWorkerApp>>();
+
+export const getOrCreateWorkerApp = (env: WorkerEnv): ReturnType<typeof createWorkerApp> => {
+  const cached = workerAppCache.get(env);
+  if (cached) {
+    return cached;
+  }
+  const app = createWorkerApp(env);
+  workerAppCache.set(env, app);
+  return app;
+};
+
 export default {
-  async fetch(request: Request, env: WorkerEnv): Promise<Response> {
-    return createWorkerApp(env).fetch(request);
+  async fetch(request: Request, env: WorkerEnv, ctx?: ExecutionContext): Promise<Response> {
+    return getOrCreateWorkerApp(env).fetch(request, env, ctx);
   },
 };

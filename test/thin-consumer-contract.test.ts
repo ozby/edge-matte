@@ -6,8 +6,18 @@ import { findRepoRoot } from "#scripts/lib/find-repo-root.ts";
 
 const root = findRepoRoot(import.meta.dirname);
 
-function readJson(relativePath: string): any {
-  return JSON.parse(readFileSync(resolve(root, relativePath), "utf8")) as any;
+interface PackageJsonContract {
+  scripts: Record<string, string>;
+  dependencies?: Record<string, string>;
+  devDependencies?: Record<string, string>;
+  guard?: {
+    packageManager?: string;
+    scriptRoutes?: Record<string, string>;
+  };
+}
+
+function readJson(relativePath: string): PackageJsonContract {
+  return JSON.parse(readFileSync(resolve(root, relativePath), "utf8")) as PackageJsonContract;
 }
 
 const packagePaths = [
@@ -44,7 +54,7 @@ const requiredToolchainDependencies = new Map([
   ["infra/package.json", ["tsx", "typescript"]],
 ]);
 
-test("root command surface keeps vp as substrate while routing quality work through wp", () => {
+void test("root command surface keeps vp as substrate while routing quality work through wp", () => {
   const pkg = readJson("package.json");
   const config = readJson(".webpressorc.json");
 
@@ -81,7 +91,7 @@ test("root command surface keeps vp as substrate while routing quality work thro
   });
 });
 
-test("root package declares the shared CI toolchain without package-local wrapper deps", () => {
+void test("root package declares the shared CI toolchain without package-local wrapper deps", () => {
   const pkg = readJson("package.json");
   assert.equal(pkg.devDependencies?.["@webpresso/app-config"], "catalog:");
   assert.ok(
@@ -91,7 +101,7 @@ test("root package declares the shared CI toolchain without package-local wrappe
   assert.equal(pkg.devDependencies?.["vite-plus"], "^0.2.1");
 });
 
-test("package-local quality scripts route through wp surfaces", () => {
+void test("package-local quality scripts route through wp surfaces", () => {
   for (const packagePath of packagePaths) {
     const pkg = readJson(packagePath);
 
@@ -110,7 +120,7 @@ test("package-local quality scripts route through wp surfaces", () => {
   }
 });
 
-test("toolchain-owning packages declare the binaries and imports they execute", () => {
+void test("toolchain-owning packages declare the binaries and imports they execute", () => {
   for (const [packagePath, requiredDependencies] of requiredToolchainDependencies) {
     const pkg = readJson(packagePath);
     const deps = {
@@ -123,7 +133,7 @@ test("toolchain-owning packages declare the binaries and imports they execute", 
   }
 });
 
-test("package-local wp exec scripts stay normalized without duplicate wrappers", () => {
+void test("package-local wp exec scripts stay normalized without duplicate wrappers", () => {
   for (const packagePath of packagePaths) {
     const pkg = readJson(packagePath);
     for (const [name, command] of Object.entries(pkg.scripts as Record<string, string>)) {
@@ -136,7 +146,7 @@ test("package-local wp exec scripts stay normalized without duplicate wrappers",
   }
 });
 
-test("workspace packages stay thin consumers without local wrapper dependencies", () => {
+void test("workspace packages stay thin consumers without local wrapper dependencies", () => {
   for (const packagePath of packagePaths) {
     const pkg = readJson(packagePath);
     const deps = {
@@ -154,7 +164,7 @@ test("workspace packages stay thin consumers without local wrapper dependencies"
   }
 });
 
-test("repo does not keep a local pretool-guard workaround", () => {
+void test("repo does not keep a local pretool-guard workaround", () => {
   assert.equal(existsSync(resolve(root, "scripts/mcp-first-pretool-guard.ts")), false);
   assert.equal(
     readJson(".webpressorc.json").guard?.packageManager,
@@ -163,6 +173,6 @@ test("repo does not keep a local pretool-guard workaround", () => {
   );
 });
 
-test("repo exposes the generated OpenCode plugin surface", () => {
+void test("repo exposes the generated OpenCode plugin surface", () => {
   assert.equal(existsSync(resolve(root, "opencode.json")), true);
 });

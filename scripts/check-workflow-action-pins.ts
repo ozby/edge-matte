@@ -87,7 +87,6 @@ function nextNonOptionToken(tokens: readonly string[], start: number): number {
   return -1;
 }
 
-// oxlint-disable-next-line complexity -- bounded shell-token parser keeps wrapper detection local
 function containsWrappedVpInvocation(value: string): boolean {
   const tokens = shellTokens(value);
   for (let index = 0; index < tokens.length; index += 1) {
@@ -143,7 +142,6 @@ function isRetiredLocalSetupAction(ref: string): boolean {
   return RETIRED_LOCAL_SETUP_ACTIONS.has(actionName);
 }
 
-// oxlint-disable-next-line complexity -- one bounded pass preserves exact workflow line diagnostics
 function scanWorkflow(file: string, root: string): Violation[] {
   const text = readFileSync(file, "utf8");
   const violations: Violation[] = [];

@@ -17,7 +17,7 @@ function object(value: unknown): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
-test("secrets metadata uses the exact schema-v1 Doppler authority contract", () => {
+void test("secrets metadata uses the exact schema-v1 Doppler authority contract", () => {
   const config = readJson(".webpresso/secrets.config.json");
 
   assert.equal(config["schemaVersion"], 1);
@@ -35,7 +35,7 @@ test("secrets metadata uses the exact schema-v1 Doppler authority contract", () 
   });
 });
 
-test("root consumer setup keeps app-config local and wp global", () => {
+void test("root consumer setup keeps app-config local and wp global", () => {
   const pkg = readJson("package.json");
   const declaredDependencies: Record<string, unknown> = {
     ...object(pkg["dependencies"] ?? {}),

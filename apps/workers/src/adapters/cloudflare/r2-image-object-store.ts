@@ -16,8 +16,9 @@ export class R2ImageObjectStore implements ImageObjectStore {
     body: ReadableStream | Blob,
     contentType: string,
   ): Promise<void> {
-    const blob = body instanceof Blob ? body : await new Response(body).blob();
-    await this.bucket.put(deriveObjectKeys(job.id).processed, await blob.arrayBuffer(), {
+    const buffer =
+      body instanceof Blob ? await body.arrayBuffer() : await new Response(body).arrayBuffer();
+    await this.bucket.put(deriveObjectKeys(job.id).processed, buffer, {
       httpMetadata: { contentType },
     });
   }

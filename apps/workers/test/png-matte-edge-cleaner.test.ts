@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   MAX_MATTE_CLEANUP_PIXELS,
   cleanPngMatteEdges,
@@ -6,6 +6,7 @@ import {
   dominantLowAlphaColor,
   encodePngRgba,
   extractIdatBytes,
+  ihdrParser,
 } from "#adapters/cloudflare/png-matte-edge-cleaner";
 
 const PNG_SIG = Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
@@ -317,5 +318,31 @@ describe("PNG matte edge cleaner", () => {
 
     const combined = extractIdatBytes(multiIdatPng);
     expect(combined).toStrictEqual(singleIdat);
+  });
+
+  it("parses IHDR once per cleanPngMatteEdges and decodePngRgba call", async () => {
+    const png = await encodePngRgba({
+      width: 2,
+      height: 1,
+      rgba: Uint8Array.of(255, 255, 255, 40, 10, 20, 30, 255),
+    });
+
+    const parseSpy = vi.spyOn(ihdrParser, "parse");
+    try {
+      await cleanPngMatteEdges(png);
+      expect(parseSpy).toHaveBeenCalledTimes(1);
+
+      parseSpy.mockClear();
+      await decodePngRgba(png);
+      expect(parseSpy).toHaveBeenCalledTimes(1);
+
+      parseSpy.mockClear();
+      await expect(
+        cleanPngMatteEdges(new Blob(["not png"], { type: "image/png" })),
+      ).rejects.toThrow(/expected PNG signature/u);
+      expect(parseSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      parseSpy.mockRestore();
+    }
   });
 });

@@ -2,6 +2,9 @@
   "name": "@edge-matte/infra",
   "private": true,
   "type": "module",
+  "imports": {
+    "#*": "./src/*"
+  },
   "scripts": {
     "preview": "pulumi preview",
     "up": "pulumi up",

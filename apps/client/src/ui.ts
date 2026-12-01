@@ -22,6 +22,7 @@ export interface UiElements {
   resultPanel: HTMLElement;
   resultUrl: HTMLAnchorElement;
   copyButton: HTMLButtonElement;
+  copyButtonLabel: HTMLElement;
   downloadButton: HTMLAnchorElement;
   deleteButton: HTMLButtonElement;
   deleteConfirm: HTMLElement;
@@ -141,7 +142,7 @@ export const createUi = (mount: HTMLElement): UiElements => {
                 <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
                 <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>
               </svg>
-              Copy URL
+              <span id="copy-url-label">Copy URL</span>
             </button>
             <a id="download-result" class="btn btn-secondary" download aria-label="Download result image">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -206,6 +207,7 @@ export const createUi = (mount: HTMLElement): UiElements => {
     resultPanel: query("result"),
     resultUrl: query("result-url"),
     copyButton: query("copy-url"),
+    copyButtonLabel: query("copy-url-label"),
     downloadButton: query("download-result"),
     deleteButton: query("delete-job"),
     deleteConfirm: query("delete-confirm"),

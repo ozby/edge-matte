@@ -79,7 +79,7 @@ function buildCommand(step: E2ESuiteStep): { command: string; args: string[] } {
       throw new Error("Manifest command steps are not supported by the host adapter.");
     default: {
       const _exhaustive: never = step.runner;
-      throw new Error(`Unsupported e2e runner: ${_exhaustive}`);
+      throw new Error(`Unsupported e2e runner: ${String(_exhaustive)}`);
     }
   }
 }

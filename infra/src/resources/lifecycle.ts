@@ -1,5 +1,5 @@
 import * as cloudflare from "@pulumi/cloudflare";
-import { artifactMaxAgeSeconds, cloudflareAccountId } from "../config.js";
+import { artifactMaxAgeSeconds, cloudflareAccountId } from "#config.js";
 import { imagesBucket } from "./storage.js";
 
 /**

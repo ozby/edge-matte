@@ -49,7 +49,9 @@ describeProduction("production journey — real transform", () => {
       body: form,
     });
     const createResponseBody = await createResponse.text();
-    expect(createResponse.status, createResponseBody).toBe(201);
+    expect({ status: createResponse.status, body: createResponseBody }).toMatchObject({
+      status: 201,
+    });
     const created = JSON.parse(createResponseBody) as {
       id: string;
       status: string;

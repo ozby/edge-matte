@@ -91,4 +91,66 @@ describe("worker adapter semantics", () => {
     expect(del).toHaveBeenCalledOnce();
     expect(del).toHaveBeenCalledWith([job.originalObjectKey, job.processedObjectKey]);
   });
+
+  it("uploads ReadableStream bodies in putProcessed without allocating an intermediate Blob and rejects on errors/aborts before R2 put", async () => {
+    const put = vi.fn<
+      (
+        key: string,
+        value: ArrayBuffer,
+        options: { httpMetadata?: { contentType?: string } },
+      ) => Promise<null>
+    >(async () => null);
+    const store = new R2ImageObjectStore({
+      get: vi.fn<() => Promise<null>>(async () => null),
+      delete: vi.fn<() => Promise<void>>(async () => undefined),
+      put,
+    } as unknown as R2Bucket);
+
+    const { job } = await createImageJob({
+      id: "job_stream_1",
+      appOrigin: "https://edge-matte.ozby.dev",
+    });
+
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(PNG_BYTES);
+        controller.close();
+      },
+    });
+
+    const blobSpy = vi.spyOn(globalThis, "Blob");
+    try {
+      await store.putProcessed(job, stream, "image/png");
+      expect(blobSpy).not.toHaveBeenCalled();
+    } finally {
+      blobSpy.mockRestore();
+    }
+
+    expect(put).toHaveBeenCalledOnce();
+    const [writtenKey, writtenBuffer, writtenOpts] = put.mock.calls[0]!;
+    expect(writtenKey).toBe(job.processedObjectKey);
+    expect(writtenBuffer).toBeInstanceOf(ArrayBuffer);
+    expect(new Uint8Array(writtenBuffer)).toStrictEqual(PNG_BYTES);
+    expect(writtenOpts.httpMetadata?.contentType).toBe("image/png");
+
+    put.mockClear();
+    const erroredStream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.error(new Error("stream boom"));
+      },
+    });
+    await expect(store.putProcessed(job, erroredStream, "image/png")).rejects.toThrow(
+      /stream boom/u,
+    );
+
+    const abortedStream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        controller.error(new DOMException("Aborted", "AbortError"));
+      },
+    });
+    await expect(store.putProcessed(job, abortedStream, "image/png")).rejects.toMatchObject({
+      name: "AbortError",
+    });
+    expect(put).not.toHaveBeenCalled();
+  });
 });

@@ -33,7 +33,7 @@ export const createJob = async (
 };
 
 export const fetchJob = async (id: string): Promise<PublicImageJob> => {
-  const response = await fetch(`/api/jobs/${id}`);
+  const response = await fetch(`/api/jobs/${encodeURIComponent(id)}`);
   if (!response.ok) {
     throw new Error(await parseError(response));
   }
@@ -41,7 +41,7 @@ export const fetchJob = async (id: string): Promise<PublicImageJob> => {
 };
 
 export const deleteJob = async (id: string, deleteToken: string): Promise<void> => {
-  const response = await fetch(`/api/jobs/${id}`, {
+  const response = await fetch(`/api/jobs/${encodeURIComponent(id)}`, {
     method: "DELETE",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ deleteToken }),

@@ -5,7 +5,7 @@ import { findRepoRoot } from "#scripts/lib/find-repo-root.ts";
 
 const REPO_ROOT = findRepoRoot(import.meta.dirname);
 
-test("absolute path policy audit passes on the repo", () => {
+void test("absolute path policy audit passes on the repo", () => {
   const output = execFileSync("wp", ["audit", "absolute-path-policy", "--root", "."], {
     cwd: REPO_ROOT,
     encoding: "utf8",
