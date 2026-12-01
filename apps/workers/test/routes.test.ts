@@ -261,4 +261,94 @@ describe("worker routes", () => {
     expect(getProcessed).not.toHaveBeenCalled();
     expect(getOriginal).not.toHaveBeenCalled();
   });
+
+  it("allows DELETE /api/jobs/:id payloads up to 4096 bytes and rejects >4096-byte buffered or streamed payloads before R2 lookup", async () => {
+    const repoGet = vi.fn<() => Promise<null>>(async () => null);
+    const deleteAll = vi.fn<() => Promise<void>>(async () => undefined);
+    const app = createApp({
+      repository: {
+        create: vi.fn<() => Promise<void>>(async () => undefined),
+        update: vi.fn<() => Promise<void>>(async () => undefined),
+        get: repoGet,
+        delete: vi.fn<() => Promise<void>>(async () => undefined),
+      },
+      objectStore: {
+        putOriginal: vi.fn<() => Promise<void>>(async () => undefined),
+        putProcessed: vi.fn<() => Promise<void>>(async () => undefined),
+        getOriginal: vi.fn<() => Promise<null>>(async () => null),
+        getProcessed: vi.fn<() => Promise<null>>(async () => null),
+        deleteAll,
+      },
+      provider: { removeBackground: async (input) => input },
+      transformer: { flipHorizontalAsPng: async (input) => input },
+    });
+
+    const base = JSON.stringify({ deleteToken: "wrong", pad: "" });
+    const exactPadLength = 4096 - new TextEncoder().encode(base).byteLength;
+    const exact4096Body = JSON.stringify({ deleteToken: "wrong", pad: "x".repeat(exactPadLength) });
+    expect(new TextEncoder().encode(exact4096Body).byteLength).toBe(4096);
+
+    const allowedRes = await app.fetch(
+      new Request("https://edge-matte.ozby.dev/api/jobs/job_1234", {
+        method: "DELETE",
+        headers: { "content-type": "application/json" },
+        body: exact4096Body,
+      }),
+    );
+    expect(allowedRes.status).toBe(404);
+    expect(repoGet).toHaveBeenCalledTimes(1);
+
+    const allowedStream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(JSON.stringify({ deleteToken: "wrong" })));
+        controller.close();
+      },
+    });
+    const allowedStreamRes = await app.fetch(
+      new Request("https://edge-matte.ozby.dev/api/jobs/job_1234", {
+        method: "DELETE",
+        headers: { "content-type": "application/json" },
+        body: allowedStream,
+        duplex: "half",
+      } as RequestInit),
+    );
+    expect(allowedStreamRes.status).toBe(404);
+    expect(repoGet).toHaveBeenCalledTimes(2);
+
+    repoGet.mockClear();
+    const body4097 = JSON.stringify({ deleteToken: "wrong", pad: "x".repeat(exactPadLength + 1) });
+    expect(new TextEncoder().encode(body4097).byteLength).toBe(4097);
+
+    const rejectedRes = await app.fetch(
+      new Request("https://edge-matte.ozby.dev/api/jobs/job_1234", {
+        method: "DELETE",
+        headers: { "content-type": "application/json" },
+        body: body4097,
+      }),
+    );
+    expect(rejectedRes.status).toBe(413);
+    expect(rejectedRes.headers.get("content-security-policy")).toContain("default-src 'self'");
+    expect(rejectedRes.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(await rejectedRes.json()).toEqual({ error: { code: "file_too_large" } });
+
+    const chunkedStream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(body4097));
+        controller.close();
+      },
+    });
+    const streamedReq = new Request("https://edge-matte.ozby.dev/api/jobs/job_1234", {
+      method: "DELETE",
+      headers: { "content-type": "application/json" },
+      body: chunkedStream,
+      duplex: "half",
+    } as RequestInit);
+    expect(streamedReq.headers.has("content-length")).toBe(false);
+
+    const streamedRes = await app.fetch(streamedReq);
+    expect(streamedRes.status).toBe(413);
+    expect(await streamedRes.json()).toEqual({ error: { code: "file_too_large" } });
+    expect(repoGet).not.toHaveBeenCalled();
+    expect(deleteAll).not.toHaveBeenCalled();
+  });
 });
