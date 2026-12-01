@@ -1,28 +1,4 @@
-import { existsSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { findRepoRoot } from "@webpresso/app-config/repo-root";
 
-const REPO_ROOT_MARKERS = ["package.json", "pnpm-workspace.yaml"];
-
-function hasRepoMarkers(dir: string) {
-  return REPO_ROOT_MARKERS.every((marker) => existsSync(join(dir, marker)));
-}
-
-export function findRepoRoot(startDir = process.cwd()) {
-  let current = resolve(startDir);
-
-  while (true) {
-    if (hasRepoMarkers(current)) {
-      return current;
-    }
-
-    const parent = dirname(current);
-    if (parent === current) {
-      throw new Error(
-        `Could not find repo root from ${startDir}. Expected markers: ${REPO_ROOT_MARKERS.join(", ")}`,
-      );
-    }
-    current = parent;
-  }
-}
-
+export { findRepoRoot };
 export default findRepoRoot;

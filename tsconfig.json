@@ -1,17 +1,15 @@
 {
+  "extends": "@webpresso/app-config/tsconfig/base.json",
   "compilerOptions": {
     "target": "ES2022",
     "module": "nodenext",
     "moduleResolution": "nodenext",
-    "allowImportingTsExtensions": true,
-    "allowSyntheticDefaultImports": true,
-    "esModuleInterop": true,
-    "verbatimModuleSyntax": true,
     "erasableSyntaxOnly": true,
-    "strict": true,
-    "skipLibCheck": true,
-    "noEmit": true,
-    "types": ["node"]
+    "declaration": false,
+    "declarationMap": false,
+    "sourceMap": false,
+    "noImplicitAny": false,
+    "noUncheckedIndexedAccess": false
   },
   "include": [
     "webpresso.config.ts",
@@ -20,7 +18,6 @@
     "stryker.config.ts",
     "vite.config.ts",
     "vitest.config.ts",
-    "webpresso.config.ts",
     "apps/workers/worker-configuration.d.ts",
     "scripts/**/*.ts",
     "test/**/*.ts"
