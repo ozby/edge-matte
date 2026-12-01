@@ -67,6 +67,20 @@ describe("security headers", () => {
     expect(response.headers.get("content-security-policy")).not.toContain("fonts.googleapis.com");
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
   });
+
+  it("applies baseline security headers on paths with encoded line terminators", async () => {
+    const app = createApp(stubDeps());
+    for (const url of [
+      "https://edge-matte.ozby.dev/health%0a",
+      "https://edge-matte.ozby.dev/api/jobs/job_missing%0d%0a",
+    ]) {
+      const response = await app.fetch(new Request(url));
+      for (const key of EXPECTED_HEADER_KEYS) {
+        expect(response.headers.get(key)).not.toBeNull();
+      }
+      expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    }
+  });
 });
 
 describe("static asset delegation (run_worker_first)", () => {
