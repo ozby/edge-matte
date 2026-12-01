@@ -14,7 +14,7 @@
   },
   "scripts": {
     "pretest": "vp run --filter @edge-matte/client build",
-    "test": "wp test --file vitest.config.ts",
+    "test": "wp test",
     "test:journeys": "wp e2e",
     "test:browser": "wp e2e",
     "check-types": "wp typecheck",
@@ -22,7 +22,7 @@
     "e2e:run": "tsx src/cli/run-e2e.ts"
   },
   "devDependencies": {
-    "@playwright/test": "^1.55.0",
+    "@playwright/test": "^1.65.2",
     "tsx": "^4.22.4",
     "typescript": "catalog:",
     "vitest": "catalog:"

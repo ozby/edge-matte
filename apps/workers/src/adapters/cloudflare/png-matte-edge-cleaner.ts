@@ -1,13 +1,27 @@
 const PNG_SIGNATURE = Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
+const PNG_IHDR_SLICE_BYTES = 33;
+const PNG_IHDR_DATA_BYTES = 13;
 const COLOR_TYPE_RGB = 2;
 const COLOR_TYPE_RGBA = 6;
 const EDGE_ALPHA_CUTOFF = 128;
 const BACKGROUND_DISTANCE_TOLERANCE = 96;
 
-interface DecodedPngRgba {
+export const MAX_MATTE_CLEANUP_PIXELS = 4_194_304;
+
+export interface DecodedPngRgba {
   width: number;
   height: number;
   rgba: Uint8Array;
+}
+
+interface ParsedPngIhdr {
+  width: number;
+  height: number;
+  bitDepth: number;
+  colorType: number;
+  compression: number;
+  filter: number;
+  interlace: number;
 }
 
 interface PngChunk {
@@ -19,10 +33,11 @@ const textDecoder = new TextDecoder("ascii");
 const textEncoder = new TextEncoder();
 
 const readUint32 = (bytes: Uint8Array, offset: number): number =>
-  ((bytes[offset] ?? 0) << 24) |
-  ((bytes[offset + 1] ?? 0) << 16) |
-  ((bytes[offset + 2] ?? 0) << 8) |
-  (bytes[offset + 3] ?? 0);
+  (((bytes[offset] ?? 0) << 24) |
+    ((bytes[offset + 1] ?? 0) << 16) |
+    ((bytes[offset + 2] ?? 0) << 8) |
+    (bytes[offset + 3] ?? 0)) >>>
+  0;
 
 const writeUint32 = (bytes: Uint8Array, offset: number, value: number): void => {
   bytes[offset] = (value >>> 24) & 0xff;
@@ -32,6 +47,9 @@ const writeUint32 = (bytes: Uint8Array, offset: number, value: number): void => 
 };
 
 const assertSignature = (bytes: Uint8Array): void => {
+  if (bytes.byteLength < PNG_SIGNATURE.byteLength) {
+    throw new Error("expected PNG signature");
+  }
   for (let i = 0; i < PNG_SIGNATURE.length; i += 1) {
     if (bytes[i] !== PNG_SIGNATURE[i]) {
       throw new Error("expected PNG signature");
@@ -39,12 +57,47 @@ const assertSignature = (bytes: Uint8Array): void => {
   }
 };
 
+const parseIhdrFromPrefix = (prefix: Uint8Array): ParsedPngIhdr => {
+  assertSignature(prefix);
+  if (prefix.byteLength < PNG_IHDR_SLICE_BYTES) {
+    throw new Error("truncated PNG IHDR");
+  }
+  const length = readUint32(prefix, 8);
+  const type = textDecoder.decode(prefix.subarray(12, 16));
+  if (length !== PNG_IHDR_DATA_BYTES || type !== "IHDR") {
+    throw new Error("missing PNG IHDR");
+  }
+  const width = readUint32(prefix, 16);
+  const height = readUint32(prefix, 20);
+  if (width === 0 || height === 0) {
+    throw new Error("invalid PNG dimensions");
+  }
+  const bitDepth = prefix[24] ?? 0;
+  const colorType = prefix[25] ?? 0xff;
+  const compression = prefix[26] ?? 0xff;
+  const filter = prefix[27] ?? 0xff;
+  const interlace = prefix[28] ?? 0xff;
+  if (compression !== 0 || filter !== 0 || interlace > 1) {
+    throw new Error("invalid PNG IHDR parameters");
+  }
+  return { width, height, bitDepth, colorType, compression, filter, interlace };
+};
+
+const isSupportedCleanupSubset = (ihdr: ParsedPngIhdr): boolean =>
+  ihdr.bitDepth === 8 &&
+  (ihdr.colorType === COLOR_TYPE_RGB || ihdr.colorType === COLOR_TYPE_RGBA) &&
+  ihdr.compression === 0 &&
+  ihdr.filter === 0 &&
+  ihdr.interlace === 0 &&
+  ihdr.width * ihdr.height <= MAX_MATTE_CLEANUP_PIXELS;
+
 const parseChunks = (bytes: Uint8Array): PngChunk[] => {
   assertSignature(bytes);
   const chunks: PngChunk[] = [];
   let offset = PNG_SIGNATURE.length;
+  let sawIend = false;
   while (offset + 12 <= bytes.length) {
-    const length = readUint32(bytes, offset) >>> 0;
+    const length = readUint32(bytes, offset);
     const typeStart = offset + 4;
     const dataStart = typeStart + 4;
     const dataEnd = dataStart + length;
@@ -52,10 +105,16 @@ const parseChunks = (bytes: Uint8Array): PngChunk[] => {
     if (crcEnd > bytes.length) {
       throw new Error("truncated PNG chunk");
     }
-    const type = textDecoder.decode(bytes.slice(typeStart, dataStart));
-    chunks.push({ type, data: bytes.slice(dataStart, dataEnd) });
+    const type = textDecoder.decode(bytes.subarray(typeStart, dataStart));
+    chunks.push({ type, data: bytes.subarray(dataStart, dataEnd) });
     offset = crcEnd;
-    if (type === "IEND") break;
+    if (type === "IEND") {
+      sawIend = true;
+      break;
+    }
+  }
+  if (!sawIend) {
+    throw new Error("missing PNG IEND");
   }
   return chunks;
 };
@@ -63,11 +122,38 @@ const parseChunks = (bytes: Uint8Array): PngChunk[] => {
 const toArrayBuffer = (bytes: Uint8Array<ArrayBufferLike>): ArrayBuffer =>
   new Uint8Array(bytes).buffer as ArrayBuffer;
 
-const inflate = async (bytes: Uint8Array<ArrayBufferLike>): Promise<Uint8Array> => {
+const inflateBounded = async (
+  bytes: Uint8Array<ArrayBufferLike>,
+  expectedByteLength: number,
+): Promise<Uint8Array> => {
   const stream = new Blob([toArrayBuffer(bytes)])
     .stream()
     .pipeThrough(new DecompressionStream("deflate"));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+  const reader = stream.getReader();
+  const output = new Uint8Array(expectedByteLength);
+  let offset = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
+      }
+      if (offset + value.byteLength > expectedByteLength) {
+        await reader.cancel().catch(() => undefined);
+        throw new Error("PNG IDAT exceeds expected scanline byte length");
+      }
+      output.set(value, offset);
+      offset += value.byteLength;
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  if (offset !== expectedByteLength) {
+    throw new Error("truncated PNG scanline data");
+  }
+  return output;
 };
 
 const deflate = async (bytes: Uint8Array<ArrayBufferLike>): Promise<Uint8Array> => {
@@ -87,70 +173,80 @@ const paethPredictor = (left: number, above: number, upperLeft: number): number 
   return upperLeft;
 };
 
-const unfilter = (
+const unfilterToRgba = (
   filtered: Uint8Array,
   width: number,
   height: number,
-  channels: number,
+  channels: 3 | 4,
 ): Uint8Array => {
   const stride = width * channels;
-  const raw = new Uint8Array(stride * height);
+  const rgba = new Uint8Array(width * height * 4);
+  let priorRow = new Uint8Array(stride);
+  let currentRow = new Uint8Array(stride);
   let inputOffset = 0;
+  let rgbaOffset = 0;
+
   for (let row = 0; row < height; row += 1) {
     const filter = filtered[inputOffset];
     inputOffset += 1;
-    const rowOffset = row * stride;
-    const priorRowOffset = rowOffset - stride;
+
     for (let column = 0; column < stride; column += 1) {
       const value = filtered[inputOffset + column] ?? 0;
-      const left = column >= channels ? (raw[rowOffset + column - channels] ?? 0) : 0;
-      const above = row > 0 ? (raw[priorRowOffset + column] ?? 0) : 0;
-      const upperLeft =
-        row > 0 && column >= channels ? (raw[priorRowOffset + column - channels] ?? 0) : 0;
+      const left = column >= channels ? (currentRow[column - channels] ?? 0) : 0;
+      const above = priorRow[column] ?? 0;
+      const upperLeft = column >= channels ? (priorRow[column - channels] ?? 0) : 0;
       switch (filter) {
         case 0:
-          raw[rowOffset + column] = value;
+          currentRow[column] = value;
           break;
         case 1:
-          raw[rowOffset + column] = (value + left) & 0xff;
+          currentRow[column] = (value + left) & 0xff;
           break;
         case 2:
-          raw[rowOffset + column] = (value + above) & 0xff;
+          currentRow[column] = (value + above) & 0xff;
           break;
         case 3:
-          raw[rowOffset + column] = (value + Math.floor((left + above) / 2)) & 0xff;
+          currentRow[column] = (value + ((left + above) >>> 1)) & 0xff;
           break;
         case 4:
-          raw[rowOffset + column] = (value + paethPredictor(left, above, upperLeft)) & 0xff;
+          currentRow[column] = (value + paethPredictor(left, above, upperLeft)) & 0xff;
           break;
         default:
           throw new Error(`unsupported PNG filter ${filter}`);
       }
     }
     inputOffset += stride;
+
+    for (let pixelOffset = 0; pixelOffset < stride; pixelOffset += channels) {
+      rgba[rgbaOffset] = currentRow[pixelOffset] ?? 0;
+      rgba[rgbaOffset + 1] = currentRow[pixelOffset + 1] ?? 0;
+      rgba[rgbaOffset + 2] = currentRow[pixelOffset + 2] ?? 0;
+      rgba[rgbaOffset + 3] = channels === 4 ? (currentRow[pixelOffset + 3] ?? 0) : 255;
+      rgbaOffset += 4;
+    }
+
+    const swap = priorRow;
+    priorRow = currentRow;
+    currentRow = swap;
   }
-  return raw;
+
+  return rgba;
 };
 
 export const decodePngRgba = async (input: Blob): Promise<DecodedPngRgba> => {
-  const chunks = parseChunks(new Uint8Array(await input.arrayBuffer()));
-  const ihdr = chunks.find((chunk) => chunk.type === "IHDR")?.data;
-  if (!ihdr) throw new Error("missing PNG IHDR");
-
-  const width = readUint32(ihdr, 0) >>> 0;
-  const height = readUint32(ihdr, 4) >>> 0;
-  const bitDepth = ihdr[8];
-  const colorType = ihdr[9];
-  const compression = ihdr[10];
-  const filter = ihdr[11];
-  const interlace = ihdr[12];
-  if (bitDepth !== 8 || compression !== 0 || filter !== 0 || interlace !== 0) {
+  const bytes = new Uint8Array(await input.arrayBuffer());
+  const ihdr = parseIhdrFromPrefix(bytes);
+  if (ihdr.bitDepth !== 8 || ihdr.interlace !== 0) {
     throw new Error("unsupported PNG encoding");
   }
-  if (colorType !== COLOR_TYPE_RGB && colorType !== COLOR_TYPE_RGBA) {
-    throw new Error(`unsupported PNG color type ${colorType}`);
+  if (ihdr.colorType !== COLOR_TYPE_RGB && ihdr.colorType !== COLOR_TYPE_RGBA) {
+    throw new Error(`unsupported PNG color type ${ihdr.colorType}`);
+  }
+  if (ihdr.width * ihdr.height > MAX_MATTE_CLEANUP_PIXELS) {
+    throw new Error("PNG dimensions exceed maximum decode budget");
   }
 
+  const chunks = parseChunks(bytes);
   const idatBytes = chunks
     .filter((chunk) => chunk.type === "IDAT")
     .reduce((size, chunk) => size + chunk.data.length, 0);
@@ -163,16 +259,11 @@ export const decodePngRgba = async (input: Blob): Promise<DecodedPngRgba> => {
     idatOffset += chunk.data.length;
   }
 
-  const channels = colorType === COLOR_TYPE_RGBA ? 4 : 3;
-  const raw = unfilter(await inflate(idat), width, height, channels);
-  const rgba = new Uint8Array(width * height * 4);
-  for (let source = 0, target = 0; target < rgba.length; source += channels, target += 4) {
-    rgba[target] = raw[source] ?? 0;
-    rgba[target + 1] = raw[source + 1] ?? 0;
-    rgba[target + 2] = raw[source + 2] ?? 0;
-    rgba[target + 3] = colorType === COLOR_TYPE_RGBA ? (raw[source + 3] ?? 0) : 255;
-  }
-  return { width, height, rgba };
+  const channels: 3 | 4 = ihdr.colorType === COLOR_TYPE_RGBA ? 4 : 3;
+  const expectedScanlineBytes = ihdr.height * (1 + ihdr.width * channels);
+  const filtered = await inflateBounded(idat, expectedScanlineBytes);
+  const rgba = unfilterToRgba(filtered, ihdr.width, ihdr.height, channels);
+  return { width: ihdr.width, height: ihdr.height, rgba };
 };
 
 let crcTable: Uint32Array | null = null;
@@ -215,14 +306,16 @@ const makeChunk = (
 };
 
 export const encodePngRgba = async ({ width, height, rgba }: DecodedPngRgba): Promise<Blob> => {
-  const scanlines = new Uint8Array(height * (1 + width * 4));
+  const rowBytes = width * 4;
+  const scanlineStride = 1 + rowBytes;
+  const scanlines = new Uint8Array(height * scanlineStride);
   for (let row = 0; row < height; row += 1) {
-    const scanlineOffset = row * (1 + width * 4);
+    const scanlineOffset = row * scanlineStride;
     scanlines[scanlineOffset] = 0;
-    scanlines.set(rgba.slice(row * width * 4, (row + 1) * width * 4), scanlineOffset + 1);
+    scanlines.set(rgba.subarray(row * rowBytes, (row + 1) * rowBytes), scanlineOffset + 1);
   }
 
-  const ihdr = new Uint8Array(13);
+  const ihdr = new Uint8Array(PNG_IHDR_DATA_BYTES);
   writeUint32(ihdr, 0, width);
   writeUint32(ihdr, 4, height);
   ihdr[8] = 8;
@@ -276,6 +369,12 @@ const dominantLowAlphaColor = (rgba: Uint8Array): [number, number, number] | nul
 };
 
 export const cleanPngMatteEdges = async (input: Blob): Promise<Blob> => {
+  const prefix = new Uint8Array(await input.slice(0, PNG_IHDR_SLICE_BYTES).arrayBuffer());
+  const ihdr = parseIhdrFromPrefix(prefix);
+  if (!isSupportedCleanupSubset(ihdr)) {
+    return input;
+  }
+
   const decoded = await decodePngRgba(input);
   const background = dominantLowAlphaColor(decoded.rgba);
   let changed = false;
