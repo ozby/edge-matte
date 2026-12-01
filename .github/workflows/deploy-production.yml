@@ -12,6 +12,12 @@ concurrency:
   group: edge-matte-production-deploy
   cancel-in-progress: false
 
+permissions:
+  contents: read
+  packages: read
+  id-token: write
+  checks: read
+
 jobs:
   deploy:
     uses: webpresso/github-actions/.github/workflows/cloudflare-production.yml@2003ca953f336efb779165f748e1ad8408565428
@@ -40,8 +46,8 @@ jobs:
       smoke_command: |
         bash infra/src/deploy/wait-for-http.sh "https://edge-matte.ozby.dev/health" 24 5
         bash infra/src/deploy/wait-for-http.sh "https://edge-matte.ozby.dev/" 12 5
-        E2E_RUN_PRODUCTION=1 vp run e2e -- --suite production-smoke
-        E2E_RUN_PRODUCTION=1 vp run e2e -- --suite production-journey
+        E2E_BASE_URL="https://edge-matte.ozby.dev" E2E_RUN_PRODUCTION=1 vp run e2e -- --suite production-smoke
+        E2E_BASE_URL="https://edge-matte.ozby.dev" E2E_RUN_PRODUCTION=1 vp run e2e -- --suite production-journey
       release_version: ${{ inputs.release_version }}
       secret_profile: production
       secret_sink: pulumi
