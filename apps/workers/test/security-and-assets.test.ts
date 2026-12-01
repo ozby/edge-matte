@@ -2,10 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createApp } from "#adapters/hono/app";
 import type { ProcessImageJobDeps } from "#core/process-image-job";
 
-// Minimal deps stub — these tests only exercise the middleware + catch-all,
-// never the pipeline, so the ports can be no-ops.
-const stubDeps = (): ProcessImageJobDeps & { appOrigin: string } => ({
-  appOrigin: "https://edge-matte.ozby.dev",
+const stubDeps = (): ProcessImageJobDeps => ({
   repository: {
     async create() {},
     async update() {},
@@ -31,11 +28,24 @@ const stubDeps = (): ProcessImageJobDeps & { appOrigin: string } => ({
     },
   },
   transformer: {
-    async flipHorizontal(input) {
-      return new Response(input.stream());
+    async flipHorizontalAsPng(input) {
+      return input;
     },
   },
 });
+
+const createAssetsStub = (
+  handler: () => Promise<Response>,
+): { assets: Fetcher; calls: ReturnType<typeof vi.fn<() => Promise<Response>>> } => {
+  const calls = vi.fn<() => Promise<Response>>(handler);
+  const assets: Fetcher = {
+    fetch: calls as Fetcher["fetch"],
+    connect: (() => {
+      throw new Error("unused socket connect");
+    }) as Fetcher["connect"],
+  };
+  return { assets, calls };
+};
 
 const EXPECTED_HEADER_KEYS = [
   "content-security-policy",
@@ -54,7 +64,6 @@ describe("security headers", () => {
       expect(response.headers.get(key)).not.toBeNull();
     }
     expect(response.headers.get("content-security-policy")).toContain("default-src 'self'");
-    // No third-party font origins — fonts are self-hosted via @fontsource.
     expect(response.headers.get("content-security-policy")).not.toContain("fonts.googleapis.com");
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
   });
@@ -62,9 +71,9 @@ describe("security headers", () => {
 
 describe("static asset delegation (run_worker_first)", () => {
   it("serves public security config directly and never leaks secret-like fields", async () => {
-    const assets: Fetcher = {
-      fetch: vi.fn(async () => new Response("unexpected asset fallback")),
-    } as unknown as Fetcher;
+    const { assets, calls } = createAssetsStub(
+      async () => new Response("unexpected asset fallback"),
+    );
 
     const app = createApp({
       ...stubDeps(),
@@ -75,8 +84,7 @@ describe("static asset delegation (run_worker_first)", () => {
           action: "upload",
           secretKey: "do-not-leak",
         },
-        secret: "do-not-leak",
-      } as never,
+      },
     });
 
     const response = await app.fetch(
@@ -91,30 +99,26 @@ describe("static asset delegation (run_worker_first)", () => {
         action: "upload",
       },
     });
-    expect(assets.fetch).not.toHaveBeenCalled();
+    expect(calls).not.toHaveBeenCalled();
     expect(response.headers.get("content-security-policy")).toContain("default-src 'self'");
   });
 
   it("proxies unmatched routes to the ASSETS binding and applies security headers", async () => {
     const assetBody = "<!doctype html><title>EdgeMatte</title>";
-    const assets: Fetcher = {
-      fetch: vi.fn(
-        async () =>
-          new Response(assetBody, {
-            status: 200,
-            headers: { "content-type": "text/html; charset=utf-8" },
-          }),
-      ),
-    } as unknown as Fetcher;
+    const { assets, calls } = createAssetsStub(
+      async () =>
+        new Response(assetBody, {
+          status: 200,
+          headers: { "content-type": "text/html; charset=utf-8" },
+        }),
+    );
 
     const app = createApp({ ...stubDeps(), assets });
     const response = await app.fetch(new Request("https://edge-matte.ozby.dev/"));
 
     expect(response.status).toBe(200);
     expect(await response.text()).toBe(assetBody);
-    expect(assets.fetch).toHaveBeenCalledOnce();
-    // The middleware must reconstruct the asset response so headers apply even
-    // though Workers Static Assets returns immutable-header Responses.
+    expect(calls).toHaveBeenCalledOnce();
     expect(response.headers.get("content-security-policy")).toContain("default-src 'self'");
     expect(response.headers.get("content-type")).toContain("text/html");
   });

@@ -137,5 +137,20 @@ describe("worker routes", () => {
     );
     expect(badMedia.status).toBe(415);
     expect(await badMedia.json()).toEqual({ error: { code: "unsupported_media_type" } });
+
+    const riffWaveForm = new FormData();
+    riffWaveForm.set(
+      "file",
+      new File(
+        [Uint8Array.of(0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00, 0x57, 0x41, 0x56, 0x45)],
+        "spoof.webp",
+        { type: "image/webp" },
+      ),
+    );
+    const spoofedWebp = await app.fetch(
+      new Request("https://edge-matte.ozby.dev/api/jobs", { method: "POST", body: riffWaveForm }),
+    );
+    expect(spoofedWebp.status).toBe(415);
+    expect(await spoofedWebp.json()).toEqual({ error: { code: "unsupported_media_type" } });
   });
 });

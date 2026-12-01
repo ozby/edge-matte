@@ -1,5 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CfImageSegmentProvider } from "#adapters/cloudflare/cf-image-segment-provider";
+import {
+  CfImageSegmentProvider,
+  MAX_SEGMENT_EDGE_PX,
+} from "#adapters/cloudflare/cf-image-segment-provider";
+import type {
+  ImagesBinding,
+  ImagesBindingResult,
+  ImagesBindingTransform,
+  ImagesTransformOptions,
+} from "#adapters/cloudflare/images-binding";
 import { encodePngRgba } from "#adapters/cloudflare/png-matte-edge-cleaner";
 
 const PNG_BYTES = Uint8Array.of(0x89, 0x50, 0x4e, 0x47);
@@ -16,17 +25,25 @@ const createValidPngBytes = async () =>
   );
 
 const createImagesBindingStub = async (cutoutBytes?: Uint8Array) => {
-  const response = vi.fn(
+  const bytes = cutoutBytes ?? (await createValidPngBytes());
+  const buffer = new Uint8Array(bytes).buffer as ArrayBuffer;
+  const response = vi.fn<ImagesBindingResult["response"]>(
     async () =>
-      new Response(new Blob([cutoutBytes ?? (await createValidPngBytes())]).stream(), {
+      new Response(new Blob([buffer]).stream(), {
         status: 200,
         headers: { "content-type": "image/png" },
       }),
   );
-  const output = vi.fn(async () => ({ response }));
-  const transform = vi.fn((_options: { segment?: "foreground" }) => ({ output }));
-  const input = vi.fn((_stream: ReadableStream) => ({ transform }));
+  const output = vi.fn<ImagesBindingTransform["output"]>(async () => ({ response }));
+  const transform = vi.fn<ImagesBindingTransform["transform"]>(
+    (_options: ImagesTransformOptions): ImagesBindingTransform => ({ transform, output }),
+  );
+  const input = vi.fn<ImagesBinding["input"]>(
+    (_stream: ReadableStream): ImagesBindingTransform => ({ transform, output }),
+  );
+  const binding: ImagesBinding = { input };
   return {
+    binding,
     input,
     transform,
     output,
@@ -39,33 +56,63 @@ afterEach(() => {
 });
 
 describe("CfImageSegmentProvider", () => {
-  it("streams the upload through the IMAGES binding segment transform and returns the cutout", async () => {
+  it("streams the upload through IMAGES with 2048px scale-down + foreground segment and returns the cleaned cutout", async () => {
     const cutoutBytes = await createValidPngBytes();
     const images = await createImagesBindingStub(cutoutBytes);
-    const provider = new CfImageSegmentProvider(images as never);
+    const provider = new CfImageSegmentProvider(images.binding);
     const result = await provider.removeBackground(new Blob([PNG_BYTES], { type: "image/png" }));
 
     expect(new Uint8Array(await result.arrayBuffer())).toStrictEqual(cutoutBytes);
     expect(images.input).toHaveBeenCalledOnce();
-    expect(images.transform).toHaveBeenCalledWith({ segment: "foreground" });
+    expect(images.transform).toHaveBeenCalledWith({
+      segment: "foreground",
+      width: MAX_SEGMENT_EDGE_PX,
+      height: MAX_SEGMENT_EDGE_PX,
+      fit: "scale-down",
+    });
     expect(images.output).toHaveBeenCalledWith({ format: "image/png" });
     expect(images.response).toHaveBeenCalledOnce();
   });
 
-  it("maps an IMAGES binding failure to a 502 background_provider_failed", async () => {
-    const images = {
-      input: vi.fn(() => ({
-        transform: vi.fn(() => ({
-          output: vi.fn(async () => {
-            throw new Error("upstream boom");
-          }),
-        })),
-      })),
-    };
-    const provider = new CfImageSegmentProvider(images as never);
+  it("avoids starting IMAGES work when the deadline signal is already aborted", async () => {
+    const images = await createImagesBindingStub();
+    const provider = new CfImageSegmentProvider(images.binding);
+    const controller = new AbortController();
+    controller.abort();
 
     await expect(
-      provider.removeBackground(new Blob([PNG_BYTES], { type: "image/png" })),
+      provider.removeBackground(new Blob([PNG_BYTES], { type: "image/png" }), controller.signal),
+    ).rejects.toMatchObject({ code: "background_provider_failed", status: 502 });
+    expect(images.input).not.toHaveBeenCalled();
+  });
+
+  it("maps an IMAGES binding failure or non-OK upstream response to 502 background_provider_failed", async () => {
+    const failingTransform: ImagesBindingTransform = {
+      transform: () => failingTransform,
+      output: async () => {
+        throw new Error("upstream boom");
+      },
+    };
+    const failingProvider = new CfImageSegmentProvider({
+      input: () => failingTransform,
+    });
+
+    await expect(
+      failingProvider.removeBackground(new Blob([PNG_BYTES], { type: "image/png" })),
+    ).rejects.toMatchObject({ code: "background_provider_failed", status: 502 });
+
+    const nonOkTransform: ImagesBindingTransform = {
+      transform: () => nonOkTransform,
+      output: async () => ({
+        response: async () => new Response("bad gateway", { status: 503 }),
+      }),
+    };
+    const nonOkProvider = new CfImageSegmentProvider({
+      input: () => nonOkTransform,
+    });
+
+    await expect(
+      nonOkProvider.removeBackground(new Blob([PNG_BYTES], { type: "image/png" })),
     ).rejects.toMatchObject({ code: "background_provider_failed", status: 502 });
   });
 });
