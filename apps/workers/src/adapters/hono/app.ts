@@ -23,6 +23,7 @@ import {
 // Allow multipart boundary and field-header overhead above the 8 MiB file limit;
 // assertSupportedFile enforces exact file.size <= MAX_UPLOAD_BYTES.
 const MULTIPART_OVERHEAD_BYTES = 64 * 1024;
+const DELETE_BODY_LIMIT_BYTES = 4 * 1024;
 const JOB_ID_PATTERN = /^job_[a-zA-Z0-9_-]{1,64}$/u;
 
 const isValidJobId = (id: string): boolean => JOB_ID_PATTERN.test(id);
@@ -45,6 +46,11 @@ const toJsonResponse = (body: unknown, status: number): Response =>
     status,
     headers: { "content-type": "application/json; charset=utf-8" },
   });
+
+const payloadTooLargeOnError = (): Response => {
+  const mapped = errorResponse(fileTooLargeError());
+  return toJsonResponse(mapped.body, mapped.status);
+};
 
 // Baseline security headers — applied to every response, including SPA assets.
 // Self-host fonts means we don't need third-party allowances for googleapis/gstatic.
@@ -132,10 +138,7 @@ export const createApp = (
     "/api/jobs",
     bodyLimit({
       maxSize: MAX_UPLOAD_BYTES + MULTIPART_OVERHEAD_BYTES,
-      onError: () => {
-        const mapped = errorResponse(fileTooLargeError());
-        return toJsonResponse(mapped.body, mapped.status);
-      },
+      onError: payloadTooLargeOnError,
     }),
     createTurnstileAbuseGuard({
       turnstile: deps.securityConfig?.turnstile,
@@ -206,34 +209,41 @@ export const createApp = (
     return image;
   });
 
-  app.delete("/api/jobs/:id", async (c) => {
-    const id = c.req.param("id");
-    if (!isValidJobId(id)) {
-      const mapped = errorResponse(imageNotFoundError());
-      return toJsonResponse(mapped.body, mapped.status);
-    }
-    const job = await deps.repository.get(id);
-    if (!job) {
-      const mapped = errorResponse(imageNotFoundError());
-      return toJsonResponse(mapped.body, mapped.status);
-    }
+  app.delete(
+    "/api/jobs/:id",
+    bodyLimit({
+      maxSize: DELETE_BODY_LIMIT_BYTES,
+      onError: payloadTooLargeOnError,
+    }),
+    async (c) => {
+      const id = c.req.param("id");
+      if (!isValidJobId(id)) {
+        const mapped = errorResponse(imageNotFoundError());
+        return toJsonResponse(mapped.body, mapped.status);
+      }
+      const job = await deps.repository.get(id);
+      if (!job) {
+        const mapped = errorResponse(imageNotFoundError());
+        return toJsonResponse(mapped.body, mapped.status);
+      }
 
-    try {
-      const payload = await parseJsonObjectOrThrow(c);
-      if (typeof payload.deleteToken !== "string" || payload.deleteToken.length === 0) {
-        throw invalidRequestError();
+      try {
+        const payload = await parseJsonObjectOrThrow(c);
+        if (typeof payload.deleteToken !== "string" || payload.deleteToken.length === 0) {
+          throw invalidRequestError();
+        }
+        if (!(await verifyDeleteToken(job.deleteTokenHash, payload.deleteToken))) {
+          throw invalidDeleteTokenError();
+        }
+        await deps.objectStore.deleteAll(job);
+        await deps.repository.delete(id);
+        return new Response(null, { status: 204 });
+      } catch (error) {
+        const mapped = errorResponse(error);
+        return toJsonResponse(mapped.body, mapped.status);
       }
-      if (!(await verifyDeleteToken(job.deleteTokenHash, payload.deleteToken))) {
-        throw invalidDeleteTokenError();
-      }
-      await deps.objectStore.deleteAll(job);
-      await deps.repository.delete(id);
-      return new Response(null, { status: 204 });
-    } catch (error) {
-      const mapped = errorResponse(error);
-      return toJsonResponse(mapped.body, mapped.status);
-    }
-  });
+    },
+  );
 
   app.all("/internal/*", () => new Response("not found", { status: 404 }));
 

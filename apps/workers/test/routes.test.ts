@@ -261,4 +261,39 @@ describe("worker routes", () => {
     expect(getProcessed).not.toHaveBeenCalled();
     expect(getOriginal).not.toHaveBeenCalled();
   });
+
+  it("rejects oversized DELETE /api/jobs/:id payloads with 413 file_too_large before R2 lookup", async () => {
+    const repoGet = vi.fn<() => Promise<null>>(async () => null);
+    const deleteAll = vi.fn<() => Promise<void>>(async () => undefined);
+    const app = createApp({
+      repository: {
+        create: vi.fn<() => Promise<void>>(async () => undefined),
+        update: vi.fn<() => Promise<void>>(async () => undefined),
+        get: repoGet,
+        delete: vi.fn<() => Promise<void>>(async () => undefined),
+      },
+      objectStore: {
+        putOriginal: vi.fn<() => Promise<void>>(async () => undefined),
+        putProcessed: vi.fn<() => Promise<void>>(async () => undefined),
+        getOriginal: vi.fn<() => Promise<null>>(async () => null),
+        getProcessed: vi.fn<() => Promise<null>>(async () => null),
+        deleteAll,
+      },
+      provider: { removeBackground: async (input) => input },
+      transformer: { flipHorizontalAsPng: async (input) => input },
+    });
+
+    const response = await app.fetch(
+      new Request("https://edge-matte.ozby.dev/api/jobs/job_1234", {
+        method: "DELETE",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ deleteToken: "a".repeat(5 * 1024) }),
+      }),
+    );
+
+    expect(response.status).toBe(413);
+    expect(await response.json()).toEqual({ error: { code: "file_too_large" } });
+    expect(repoGet).not.toHaveBeenCalled();
+    expect(deleteAll).not.toHaveBeenCalled();
+  });
 });
