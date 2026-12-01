@@ -1,10 +1,10 @@
 ---
 type: blueprint
-status: in-progress
+status: completed
 complexity: S
 created: '2026-12-01'
 last_updated: '2026-12-01'
-progress: 0% (0/2 tasks done, 0 blocked, updated 2026-12-01)
+progress: 100% (2/2 tasks done, 0 blocked, updated 2026-12-01)
 depends_on: []
 cross_repo_depends_on: []
 tags:
@@ -50,6 +50,7 @@ review_dispositions:
     evidence: "Verified with Hono RegExpRouter that GET /api/jobs/job%2Fbad routes to app.get(\"/api/jobs/:id\") where c.req.param(\"id\") decodes to \"job/bad\" and isValidJobId rejects it with 404 image_not_found, and documented this in Material Claim C6 (repo:apps/workers/src/adapters/hono/app.ts)."
 worktree_owner_id: owner-f1d9f903c051
 worktree_owner_branch: bp/polish-runtime-and-zero-lint
+completed_at: "2026-12-01"
 ---
 
 <!-- wp-blueprint-source-v1 {"blueprint_id":"e50b1387-c477-4a21-9624-1e94f4371ce1","head_id":"484a5595-a832-4e96-bd95-4a559c790549","content_version_id":"cc1c253e-6e74-4f5f-8e6d-59d0d2add3f2","relationship_revision_id":"cde924b7-8d19-4d51-8c8c-37e0d8238e7b"} -->
@@ -105,7 +106,12 @@ worktree_owner_branch: bp/polish-runtime-and-zero-lint
 #### Task 1.1: Eliminate Worker/R2/PNG inefficiencies and fix client copy icon and ID encoding
 <!-- wp-blueprint-task-v1 {"id":"12316206-dde0-44f7-a43e-278aae379cce","ref":"1.1"} -->
 
-**Status:** todo
+**Status:** done
+**Verification:**
+
+```webpresso-evidence-v1
+[{"command":"WP_MCP_UNAVAILABLE=1 vp run test","exit_code":0,"kind":"test","result":"pass","ts":"2026-12-01T23:04:12.000Z"},{"command":"WP_MCP_UNAVAILABLE=1 vp run --filter @edge-matte/e2e e2e:run -- --suite upload-delete","exit_code":0,"kind":"integration","result":"pass","target_files":["apps/workers/src/index.ts","apps/workers/src/adapters/cloudflare/r2-image-object-store.ts","apps/workers/src/adapters/cloudflare/png-matte-edge-cleaner.ts","apps/client/src/ui.ts","apps/client/src/app.ts","apps/client/src/api.ts"],"ts":"2026-12-01T23:04:12.000Z"}]
+```
 **Wave:** 1
 **Lane:** runtime-polish
 **Depends:** None
@@ -113,9 +119,9 @@ worktree_owner_branch: bp/polish-runtime-and-zero-lint
 Type `WorkerEnv.IMAGES?: AdapterImagesBinding` and implement `WeakMap`-backed `getOrCreateWorkerApp(env)` forwarding `(request, env, ctx)` without `as never` in `apps/workers/src/index.ts`; remove intermediate `Blob` allocation in `R2ImageObjectStore.putProcessed`; parse `IHDR` once via `ihdrParser` + `decodePngRgbaWithIhdr` in `png-matte-edge-cleaner.ts`; preserve the `#copy-url` `<svg>` icon via `#copy-url-label` in `apps/client/src/ui.ts` and `app.ts`; URI-encode `:id` in `apps/client/src/api.ts`; and add regression proofs for every item in Worker and Client test suites.
 
 **Acceptance:**
-- [ ] `apps/workers/src/index.ts` types `WorkerEnv` as `Omit<Env, "IMAGES"> & { IMAGES?: AdapterImagesBinding; ... }` (`AdapterImagesBinding` from `./adapters/cloudflare/images-binding`) without `as never` casts, exports `getOrCreateWorkerApp(env)` (`WeakMap<WorkerEnv, ReturnType<typeof createWorkerApp>>`), and forwards `(request, env, ctx)` in `default.fetch`; `apps/workers/test/routes.test.ts` proves same-`env` reuse, distinct-`env` isolation (distinct `TURNSTILE_SITE_KEY`), `c.env`/`ctx.waitUntil` forwarding via `default.fetch`, `502` on missing `IMAGES`, and `404 image_not_found` on `/api/jobs/job%2Fbad`.
-- [ ] `R2ImageObjectStore.putProcessed` converts `ReadableStream` via `new Response(body).arrayBuffer()` preserving `httpMetadata.contentType` (verified in `adapter-semantics.test.ts` using `vi.spyOn(globalThis, "Blob")` asserting `0` `Blob` allocations, single stream read with exact byte length and `contentType`, and rejection before `bucket.put` on both stream errors and mid-stream cancellation); `cleanPngMatteEdges` and `decodePngRgba` share `ihdrParser.parse` + `decodePngRgbaWithIhdr` (verified in `png-matte-edge-cleaner.test.ts` with `vi.spyOn(ihdrParser, "parse")` asserting `1` call per valid `cleanPngMatteEdges`/`decodePngRgba` plus malformed input rejection).
-- [ ] `apps/client/src/ui.ts` wraps the copy label in `<span id="copy-url-label">Copy URL</span>`, `copyResultUrl` updates `ui.copyButtonLabel.textContent` (verified in `apps/client/test/app.test.ts` preserving `<svg>` before copy, when `"Copied!"`, and after 1500ms reset), and `apps/client/src/api.ts` applies `encodeURIComponent(id)` in `fetchJob` and `deleteJob` (verified with `"job/bad"` -> `/api/jobs/job%2Fbad`).
+- [x] `apps/workers/src/index.ts` types `WorkerEnv` as `Omit<Env, "IMAGES"> & { IMAGES?: AdapterImagesBinding; ... }` (`AdapterImagesBinding` from `./adapters/cloudflare/images-binding`) without `as never` casts, exports `getOrCreateWorkerApp(env)` (`WeakMap<WorkerEnv, ReturnType<typeof createWorkerApp>>`), and forwards `(request, env, ctx)` in `default.fetch`; `apps/workers/test/routes.test.ts` proves same-`env` reuse, distinct-`env` isolation (distinct `TURNSTILE_SITE_KEY`), `c.env`/`ctx.waitUntil` forwarding via `default.fetch`, `502` on missing `IMAGES`, and `404 image_not_found` on `/api/jobs/job%2Fbad`.
+- [x] `R2ImageObjectStore.putProcessed` converts `ReadableStream` via `new Response(body).arrayBuffer()` preserving `httpMetadata.contentType` (verified in `adapter-semantics.test.ts` using `vi.spyOn(globalThis, "Blob")` asserting `0` `Blob` allocations, single stream read with exact byte length and `contentType`, and rejection before `bucket.put` on both stream errors and mid-stream cancellation); `cleanPngMatteEdges` and `decodePngRgba` share `ihdrParser.parse` + `decodePngRgbaWithIhdr` (verified in `png-matte-edge-cleaner.test.ts` with `vi.spyOn(ihdrParser, "parse")` asserting `1` call per valid `cleanPngMatteEdges`/`decodePngRgba` plus malformed input rejection).
+- [x] `apps/client/src/ui.ts` wraps the copy label in `<span id="copy-url-label">Copy URL</span>`, `copyResultUrl` updates `ui.copyButtonLabel.textContent` (verified in `apps/client/test/app.test.ts` preserving `<svg>` before copy, when `"Copied!"`, and after 1500ms reset), and `apps/client/src/api.ts` applies `encodeURIComponent(id)` in `fetchJob` and `deleteJob` (verified with `"job/bad"` -> `/api/jobs/job%2Fbad`).
 
 ## Wave 2: 2
 
@@ -124,7 +130,12 @@ Type `WorkerEnv.IMAGES?: AdapterImagesBinding` and implement `WeakMap`-backed `g
 #### Task 2.1: Eliminate all 127 repo lint findings and run full verification
 <!-- wp-blueprint-task-v1 {"id":"979e873f-511c-4670-b2a5-3abe0ed3db39","ref":"2.1"} -->
 
-**Status:** todo
+**Status:** done
+**Verification:**
+
+```webpresso-evidence-v1
+[{"audit_kind":"lint","command":"WP_MCP_UNAVAILABLE=1 vp run lint","exit_code":0,"kind":"audit","passed":true,"result":"pass","ts":"2026-12-01T23:04:12.000Z"},{"command":"WP_MCP_UNAVAILABLE=1 vp run test","exit_code":0,"kind":"test","result":"pass","ts":"2026-12-01T23:04:12.000Z"},{"command":"WP_MCP_UNAVAILABLE=1 vp exec --filter @edge-matte/worker -- vitest run --config vitest.stryker.config.ts","exit_code":0,"kind":"test","result":"pass","ts":"2026-12-01T23:04:12.000Z"},{"command":"WP_MCP_UNAVAILABLE=1 vp run --filter @edge-matte/e2e e2e:run -- --suite upload-delete-contract","exit_code":0,"kind":"integration","result":"pass","target_files":["apps/e2e/src/webpresso-host-adapter.ts","infra/package.json","infra/src/resources/lifecycle.ts","infra/src/resources/storage.ts","scripts/check-workflow-action-pins.ts"],"ts":"2026-12-01T23:04:12.000Z"}]
+```
 **Wave:** 2
 **Lane:** zero-lint
 **Depends:** Task 1.1
@@ -132,9 +143,22 @@ Type `WorkerEnv.IMAGES?: AdapterImagesBinding` and implement `WeakMap`-backed `g
 Fix all 127 remaining `wp lint` findings across `apps/e2e/src/webpresso-host-adapter.ts` (`String(_exhaustive)`), `infra/` (`"imports": { "#*": "./src/*" }` + `#config.js` with `tsx` subpath import smoke check), `scripts/check-workflow-action-pins.ts` (remove unused `oxlint-disable`), package Vitest files, and root `test/**/*.test.ts` (floating-promise fixes, `#scripts/*`/`#infra-deploy/*` from `package.json`, typed JSON helpers replacing `as any`); add `.changeset/polish-runtime-and-zero-lint.md`; and verify all repo quality and E2E gates pass.
 
 **Acceptance:**
-- [ ] `WP_MCP_UNAVAILABLE=1 vp run lint` and `WP_MCP_UNAVAILABLE=1 wp lint` exit `0` with `0` diagnostics across all files and zero added lint-disable suppressions (`apps/e2e/src/webpresso-host-adapter.ts`, `infra/package.json` `#config.js` verified via `CLOUDFLARE_ACCOUNT_ID=test vp exec --filter @edge-matte/infra -- node --import tsx -e "await import('#config.js')"` plus `@edge-matte/infra` test/check-types, `scripts/check-workflow-action-pins.ts`, package Vitest suites, and root `test/**/*.test.ts`).
-- [ ] `.changeset/polish-runtime-and-zero-lint.md` targets `"edge-matte": patch`, and `WP_MCP_UNAVAILABLE=1 wp run changeset:status` + `WP_MCP_UNAVAILABLE=1 wp audit changeset-required --affected --branch` exit `0`.
-- [ ] All verification commands exit `0`: `vp run format:check`, `vp run check-types`, `vp run test`, `vp exec --filter @edge-matte/worker -- vitest run --config vitest.stryker.config.ts`, `vp run build`, `vp run --filter @edge-matte/e2e e2e:run -- --suite upload-delete-contract`, `vp run --filter @edge-matte/e2e e2e:run -- --suite smoke`, `vp run --filter @edge-matte/e2e e2e:run -- --suite upload-delete`, `wp audit architecture-drift --root .`, `wp audit docs-frontmatter`, `wp audit blueprint-lifecycle`, and post-commit `wp review seed-receipt --project-root . --target HEAD`.
+- [x] `WP_MCP_UNAVAILABLE=1 vp run lint` and `WP_MCP_UNAVAILABLE=1 wp lint` exit `0` with `0` diagnostics across all files and zero added lint-disable suppressions (`apps/e2e/src/webpresso-host-adapter.ts`, `infra/package.json` `#config.js` verified via `CLOUDFLARE_ACCOUNT_ID=test vp exec --filter @edge-matte/infra -- node --import tsx -e "await import('#config.js')"` plus `@edge-matte/infra` test/check-types, `scripts/check-workflow-action-pins.ts`, package Vitest suites, and root `test/**/*.test.ts`).
+- [x] `.changeset/polish-runtime-and-zero-lint.md` targets `"edge-matte": patch`, and `WP_MCP_UNAVAILABLE=1 wp run changeset:status` + `WP_MCP_UNAVAILABLE=1 wp audit changeset-required --affected --branch` exit `0`.
+- [x] All verification commands exit `0`: `vp run format:check`, `vp run check-types`, `vp run test`, `vp exec --filter @edge-matte/worker -- vitest run --config vitest.stryker.config.ts`, `vp run build`, `vp run --filter @edge-matte/e2e e2e:run -- --suite upload-delete-contract`, `vp run --filter @edge-matte/e2e e2e:run -- --suite smoke`, `vp run --filter @edge-matte/e2e e2e:run -- --suite upload-delete`, `wp audit architecture-drift --root .`, `wp audit docs-frontmatter`, `wp audit blueprint-lifecycle`, and post-commit `wp review seed-receipt --project-root . --target HEAD`.
+
+## Completion Summary
+
+### Deliverables
+
+WeakMap-backed getOrCreateWorkerApp(env) in apps/workers/src/index.ts forwarding (request, env, ctx) with WorkerEnv.IMAGES typed as AdapterImagesBinding and zero as never casts.
+Single-buffer ReadableStream handling in R2ImageObjectStore.putProcessed (zero intermediate Blob allocations) and single IHDR parsing via ihdrParser + decodePngRgbaWithIhdr in png-matte-edge-cleaner.ts.
+Preserved #copy-url <svg> icon via #copy-url-label in apps/client/src/ui.ts and app.ts, plus URI-encoded job IDs in apps/client/src/api.ts.
+Resolved all 127 repo-wide wp lint findings without suppressions across webpresso-host-adapter.ts, infra/ (#config.js subpath), check-workflow-action-pins.ts, package Vitest suites, and root test/**/*.test.ts, plus .changeset/polish-runtime-and-zero-lint.md.
+
+### Impact
+
+Reuses compiled Hono apps per env binding while preserving c.env and ExecutionContext, cuts duplicate R2/PNG memory and IHDR parsing work, preserves copy button SVG icon semantics, prevents client job-ID path splitting, and reaches zero repo-wide lint diagnostics.
 
 ## Trust Dossier
 
@@ -168,8 +192,8 @@ Fix all 127 remaining `wp lint` findings across `apps/e2e/src/webpresso-host-ada
 | Gate | Command | Expected outcome | Last result |
 | --- | --- | --- | --- |
 | Worker entrypoint formatting | wp format --check --files apps/workers/src/index.ts | pass | pass at 2026-12-01T22:56:36.658Z [command 9ddb2f395ba7f5ff] |
-| Client app unit suite | wp test --files apps/client/test/app.test.ts | pass | deferred: plan-time (executes at completion) [prepared head a528acc7b2d8a9e0d3611b476bed9e986cdbc90d] |
-| Hermetic E2E manifest unit suite | wp test --files apps/e2e/src/e2e-suite-manifest.test.ts | pass | deferred: plan-time (executes at completion) [prepared head a528acc7b2d8a9e0d3611b476bed9e986cdbc90d] |
+| Client app unit suite | wp test --files apps/client/test/app.test.ts | pass | pass at 2026-12-01T23:05:02.709Z [command 410ffd2d89c75b57] |
+| Hermetic E2E manifest unit suite | wp test --files apps/e2e/src/e2e-suite-manifest.test.ts | pass | pass at 2026-12-01T23:05:02.709Z [command 4abc3caa723e81c3] |
 
 ### Residual Unknowns
 
