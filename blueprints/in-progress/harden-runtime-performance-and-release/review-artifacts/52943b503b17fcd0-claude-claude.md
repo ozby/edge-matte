@@ -1,0 +1,37 @@
+{"schemaVersion":1,"summary":"Adjudication: 3 fixed, 2 still open, 1 not a blocker. Fixed: #7 (Architecture-after and Task 1.1 now list DELETE /api/jobs/:id with pre-R2 ID validation), #11 (cross-file contract test against TURNSTILE_TOKEN_FIELD locks cf-turnstile-response), #12 (monotonic copyGeneration + try/catch with overlapping-promise tests). Still open: #9 (Promotion Gates still omit worker route/abuse-guard, PNG, and adapter-semantics suites; Task 2.1's `vp run test` only partly mitigates), #10 (Stryker command still targets the unverified vitest.stryker.config.ts; the post-merge-observation half is resolved). Not a blocker: #8, because C2 establishes image_not_found as the sole 404 code on all four :id routes and Non-goals preserve it, so no job_not_found semantics change. Two new blockers in changed content: the lockfile pin has no regeneration step, and the newly added changeset is never validated before merge.","findings":[{"severity":"blocker","title":"Lockfile pin is specified as a hand-edited deliverable with no regeneration step","location":"Task 2.1 body and first acceptance bullet; Decision D3 chosen option","trigger":"The implementer follows the plan literally and edits pnpm-lock.yaml entries from 1.65.2 to 1.65.1 by hand (the plan lists pnpm-lock.yaml among the files to pin) instead of regenerating it, so transitive playwright/playwright-core resolutions and package integrity hashes no longer match the two manifests.","impact":"pnpm install --frozen-lockfile and the immutable lockfile receipt verification fail with a config/integrity mismatch, blocking the pre-merge suites and the deferred promotion gates; the failure appears only in CI, after implementation is marked done. Uncertainty: the plan never states the method, so hand-editing is an inference, not a certainty.","fix":"Require regenerating the lockfile after editing the two manifests (pnpm install --lockfile-only, or pnpm add -D @playwright/test@1.65.1 in both packages) and assert the resulting diff also moves playwright/playwright-core to 1.65.1; state explicitly that pnpm-lock.yaml must not be hand-edited.","confidence":"medium"},{"severity":"blocker","title":"New changeset is never validated against the changesets config or package name","location":"Task 2.1 body and acceptance; Architecture after; Decision D3","trigger":"The implementer writes .changeset/harden-runtime-performance.md with \"edge-matte\": patch, but edge-matte is the private root package and .changeset/config.json does not version private packages (or the file is malformed); no acceptance step runs changeset status or a version dry-run, and the prior round's `vp run version` zero-diff check was dropped.","impact":"All listed pre-merge commands can still pass while the post-merge Release workflow fails or produces no release — exactly the Release-breakage class this plan previously guarded against — and the failure surfaces only after merge.","fix":"State the exact changesets-versionable package name and private-package config assumption, and restore a pre-merge Release check (pnpm changeset status --since origin/main or a `vp run version` dry-run with zero unexpected diff) to Task 2.1 acceptance.","confidence":"medium"},{"severity":"nit","title":"Promotion gates omit the worker and PNG tests that prove the main changes","location":"Trust Dossier Promotion Gates","trigger":"A reviewer runs only the four listed gates; none exercises routes.test.ts, abuse-guard.test.ts, png-matte-edge-cleaner.test.ts, or adapter-semantics.test.ts. Partly mitigated because Task 2.1 acceptance now runs `vp run test`.","impact":"The formal promotion gate can pass while the core HTTP, PNG, and R2 behavior is broken; the mitigation lives only in task acceptance, not the gate table.","fix":"Add single-file wp test --files gates for the worker route/abuse-guard, PNG boundary, and adapter-semantics suites alongside the existing four.","confidence":"high"},{"severity":"nit","title":"Post-merge success and Stryker config are not executable pre-merge acceptance","location":"Task 2.1 second acceptance bullet","trigger":"An implementer runs the literal `vp exec --filter @edge-matte/worker -- vitest run --config vitest.stryker.config.ts`, but the plan never establishes that apps/workers contains a config by that path. The former post-merge-observation half of this finding is now removed.","impact":"The Stryker step may be unrunnable or may run the ordinary unit suite rather than mutation testing, so that acceptance item cannot prove what it claims.","fix":"Name the actual Stryker config path or the explicit stryker run command, and drop the label if the step is only a unit-suite run.","confidence":"medium"},{"severity":"nit","title":"Seed-receipt acceptance does not state when the receipt is valid or which command surface applies","location":"Task 2.1 first acceptance bullet; Decision D3","trigger":"The implementer seeds the receipt before the final commit that touches pnpm-lock.yaml, or the wp review seed-receipt subcommand/flags differ from the plan's guess, so HEAD no longer matches the seeded lockfile.","impact":"The acceptance cannot be evaluated reliably and a stale receipt can fail later verification despite a correct pin.","fix":"State that the receipt is seeded after the final lockfile-touching commit and cite the command's required flags/exit semantics.","confidence":"low"}]}
+## Review lineage
+
+Mechanical gate record. The reviewer's finding text above is stored exactly as produced; the rows below record which basis each blocker was labelled with and which severities the adjudicator published.
+
+- round-index: 4
+- baseline-subject-digest: 4d1a88fd6c61d3c09ddc1a9f7daeaa50ab79c00a0fa71216fcc8ca8fe5cfbb2d
+- baseline-status: verified
+- changed-section-count: 25
+- delta-fidelity: full
+- convergence-mode: enforcing
+- would-demote-count: 0
+- adjudication-demoted-count: 0
+
+Injected prior findings briefed to this round (6):
+- injected-key: architecture after list omits delete from job id validation architecture after job id bullet task 1 1 acceptance
+- injected-key: all invalid job id routes return image not found including job endpoints task 1 1 acceptance apps workers src adapters hono app ts job routes
+- injected-key: promotion gates omit the worker and png tests that prove the main changes trust dossier promotion gates
+- injected-key: post merge success and stryker config are not executable pre merge acceptance task 2 1 acceptance
+- injected-key: turnstile field name remains a duplicated literal across client and worker apps client src api ts apps workers src adapters hono abuse guard ts turnstile token field
+- injected-key: copyresulturl timeout cleanup does not cover stale promises apps client src app ts copyresulturl
+
+Deferred prior findings not briefed to this round (0):
+- (none: every unsealed prior finding was briefed to this round)
+
+Delivery claims briefed to this round (0):
+- (none: this round was briefed on no prior delivery claim)
+
+Delivery claim dispositions this round returned (0):
+- (none: this round returned no disposition for a prior delivery claim)
+
+Convergence labels (2):
+- changed-content: location-in-changed-section | Lockfile pin is specified as a hand-edited deliverable with no regeneration step
+- changed-content: location-in-changed-section | New changeset is never validated against the changesets config or package name
+
+Blockers this round demoted to nit (0):
+- (none: every blocker this round reported was published as a blocker)

@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { createApp } from "#adapters/hono/app";
+import { createImageJob } from "#core/image-job";
 import { MAX_UPLOAD_BYTES } from "#core/process-image-job";
 import { createWorkerApp } from "#index";
 
@@ -152,5 +154,111 @@ describe("worker routes", () => {
     );
     expect(spoofedWebp.status).toBe(415);
     expect(await spoofedWebp.json()).toEqual({ error: { code: "unsupported_media_type" } });
+  });
+
+  it("accepts exact 8 MiB multipart uploads while rejecting malformed multipart and JSON payloads with 400", async () => {
+    const app = createWorkerApp();
+
+    const exact = new Uint8Array(MAX_UPLOAD_BYTES);
+    exact.set(PNG_BYTES);
+    const exactForm = new FormData();
+    exactForm.set("file", new File([exact], "exact.png", { type: "image/png" }));
+    const exactResponse = await app.fetch(
+      new Request("https://edge-matte.ozby.dev/api/jobs", { method: "POST", body: exactForm }),
+    );
+    expect(exactResponse.status).toBe(201);
+    const created = (await exactResponse.json()) as { id: string; deleteToken: string };
+    expect(created.id).toMatch(/^job_[a-zA-Z0-9_-]{1,64}$/u);
+
+    const malformedMultipart = await app.fetch(
+      new Request("https://edge-matte.ozby.dev/api/jobs", {
+        method: "POST",
+        headers: { "content-type": "multipart/form-data; boundary=broken" },
+        body: "--invalid--",
+      }),
+    );
+    expect(malformedMultipart.status).toBe(400);
+    expect(await malformedMultipart.json()).toEqual({ error: { code: "invalid_request" } });
+
+    const invalidDeletePayloads: Array<{ body?: string; headers?: Record<string, string> }> = [
+      {},
+      { body: "{not-json", headers: { "content-type": "application/json" } },
+      { body: "null", headers: { "content-type": "application/json" } },
+      { body: "123", headers: { "content-type": "application/json" } },
+      { body: "[]", headers: { "content-type": "application/json" } },
+      { body: JSON.stringify({}), headers: { "content-type": "application/json" } },
+    ];
+    for (const payload of invalidDeletePayloads) {
+      const response = await app.fetch(
+        new Request(`https://edge-matte.ozby.dev/api/jobs/${created.id}`, {
+          method: "DELETE",
+          ...payload,
+        }),
+      );
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: { code: "invalid_request" } });
+    }
+  });
+
+  it("rejects malformed job IDs with 404 image_not_found before touching R2", async () => {
+    const repoGet = vi.fn<() => Promise<null>>(async () => null);
+    const repoDelete = vi.fn<() => Promise<void>>(async () => undefined);
+    const getProcessed = vi.fn<() => Promise<null>>(async () => null);
+    const getOriginal = vi.fn<() => Promise<null>>(async () => null);
+    const app = createApp({
+      repository: {
+        create: vi.fn<() => Promise<void>>(async () => undefined),
+        update: vi.fn<() => Promise<void>>(async () => undefined),
+        get: repoGet,
+        delete: repoDelete,
+      },
+      objectStore: {
+        putOriginal: vi.fn<() => Promise<void>>(async () => undefined),
+        putProcessed: vi.fn<() => Promise<void>>(async () => undefined),
+        getOriginal,
+        getProcessed,
+        deleteAll: vi.fn<() => Promise<void>>(async () => undefined),
+      },
+      provider: { removeBackground: async (input) => input },
+      transformer: { flipHorizontalAsPng: async (input) => input },
+    });
+
+    const { job } = await createImageJob({ appOrigin: "https://edge-matte.ozby.dev" });
+    expect(job.id).toMatch(/^job_[a-zA-Z0-9_-]{1,64}$/u);
+
+    for (const invalidId of ["missing", "bad_id", "job!bad", `job_${"a".repeat(65)}`]) {
+      const getJobRes = await app.fetch(
+        new Request(`https://edge-matte.ozby.dev/api/jobs/${invalidId}`),
+      );
+      expect(getJobRes.status).toBe(404);
+      expect(await getJobRes.json()).toEqual({ error: { code: "image_not_found" } });
+
+      const getImageRes = await app.fetch(
+        new Request(`https://edge-matte.ozby.dev/i/${invalidId}`),
+      );
+      expect(getImageRes.status).toBe(404);
+      expect(await getImageRes.json()).toEqual({ error: { code: "image_not_found" } });
+
+      const getOriginalRes = await app.fetch(
+        new Request(`https://edge-matte.ozby.dev/i/${invalidId}/original`),
+      );
+      expect(getOriginalRes.status).toBe(404);
+      expect(await getOriginalRes.json()).toEqual({ error: { code: "image_not_found" } });
+
+      const deleteRes = await app.fetch(
+        new Request(`https://edge-matte.ozby.dev/api/jobs/${invalidId}`, {
+          method: "DELETE",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ deleteToken: "token" }),
+        }),
+      );
+      expect(deleteRes.status).toBe(404);
+      expect(await deleteRes.json()).toEqual({ error: { code: "image_not_found" } });
+    }
+
+    expect(repoGet).not.toHaveBeenCalled();
+    expect(repoDelete).not.toHaveBeenCalled();
+    expect(getProcessed).not.toHaveBeenCalled();
+    expect(getOriginal).not.toHaveBeenCalled();
   });
 });

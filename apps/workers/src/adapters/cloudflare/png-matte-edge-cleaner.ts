@@ -120,7 +120,38 @@ const parseChunks = (bytes: Uint8Array): PngChunk[] => {
 };
 
 const toArrayBuffer = (bytes: Uint8Array<ArrayBufferLike>): ArrayBuffer =>
-  new Uint8Array(bytes).buffer as ArrayBuffer;
+  bytes.buffer instanceof ArrayBuffer &&
+  bytes.byteOffset === 0 &&
+  bytes.byteLength === bytes.buffer.byteLength
+    ? bytes.buffer
+    : (new Uint8Array(bytes).buffer as ArrayBuffer);
+
+const extractIdatFromChunks = (chunks: readonly PngChunk[]): Uint8Array => {
+  const idatChunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  for (const chunk of chunks) {
+    if (chunk.type !== "IDAT") continue;
+    idatChunks.push(chunk.data);
+    totalBytes += chunk.data.byteLength;
+  }
+  if (totalBytes === 0) {
+    throw new Error("missing PNG IDAT");
+  }
+  const singleChunk = idatChunks[0];
+  if (idatChunks.length === 1 && singleChunk) {
+    return singleChunk;
+  }
+  const idat = new Uint8Array(totalBytes);
+  let idatOffset = 0;
+  for (const chunk of idatChunks) {
+    idat.set(chunk, idatOffset);
+    idatOffset += chunk.byteLength;
+  }
+  return idat;
+};
+
+export const extractIdatBytes = (bytes: Uint8Array): Uint8Array =>
+  extractIdatFromChunks(parseChunks(bytes));
 
 const inflateBounded = async (
   bytes: Uint8Array<ArrayBufferLike>,
@@ -247,17 +278,7 @@ export const decodePngRgba = async (input: Blob): Promise<DecodedPngRgba> => {
   }
 
   const chunks = parseChunks(bytes);
-  const idatBytes = chunks
-    .filter((chunk) => chunk.type === "IDAT")
-    .reduce((size, chunk) => size + chunk.data.length, 0);
-  if (idatBytes === 0) throw new Error("missing PNG IDAT");
-  const idat = new Uint8Array(idatBytes);
-  let idatOffset = 0;
-  for (const chunk of chunks) {
-    if (chunk.type !== "IDAT") continue;
-    idat.set(chunk.data, idatOffset);
-    idatOffset += chunk.data.length;
-  }
+  const idat = extractIdatFromChunks(chunks);
 
   const channels: 3 | 4 = ihdr.colorType === COLOR_TYPE_RGBA ? 4 : 3;
   const expectedScanlineBytes = ihdr.height * (1 + ihdr.width * channels);
@@ -344,28 +365,46 @@ const colorDistance = (
   b2: number,
 ): number => Math.abs(r1 - r2) + Math.abs(g1 - g2) + Math.abs(b1 - b2);
 
-const dominantLowAlphaColor = (rgba: Uint8Array): [number, number, number] | null => {
-  const counts = new Map<string, { color: [number, number, number]; count: number }>();
+const QUANTIZED_BUCKET_COUNT = 4096;
+
+export const dominantLowAlphaColor = (rgba: Uint8Array): [number, number, number] | null => {
+  const counts = new Uint32Array(QUANTIZED_BUCKET_COUNT);
+  const firstColor = new Int32Array(QUANTIZED_BUCKET_COUNT).fill(-1);
+  const seenOrder = new Uint16Array(QUANTIZED_BUCKET_COUNT);
+  let seenCount = 0;
+
   for (let index = 0; index < rgba.length; index += 4) {
     const alpha = rgba[index + 3] ?? 0;
     if (alpha === 0 || alpha > EDGE_ALPHA_CUTOFF) continue;
     const r = rgba[index] ?? 0;
     const g = rgba[index + 1] ?? 0;
     const b = rgba[index + 2] ?? 0;
-    const key = `${r >> 4},${g >> 4},${b >> 4}`;
-    const current = counts.get(key);
-    if (current) {
-      current.count += 1;
-    } else {
-      counts.set(key, { color: [r, g, b], count: 1 });
+    const bucket = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
+    if (firstColor[bucket] === -1) {
+      firstColor[bucket] = (r << 16) | (g << 8) | b;
+      seenOrder[seenCount] = bucket;
+      seenCount += 1;
+    }
+    counts[bucket] = (counts[bucket] ?? 0) + 1;
+  }
+
+  if (seenCount === 0) {
+    return null;
+  }
+
+  let bestBucket = seenOrder[0] ?? 0;
+  let bestCount = counts[bestBucket] ?? 0;
+  for (let i = 1; i < seenCount; i += 1) {
+    const bucket = seenOrder[i] ?? 0;
+    const count = counts[bucket] ?? 0;
+    if (count > bestCount) {
+      bestBucket = bucket;
+      bestCount = count;
     }
   }
 
-  let best: { color: [number, number, number]; count: number } | null = null;
-  for (const entry of counts.values()) {
-    if (!best || entry.count > best.count) best = entry;
-  }
-  return best?.color ?? null;
+  const packed = firstColor[bestBucket] ?? 0;
+  return [(packed >>> 16) & 0xff, (packed >>> 8) & 0xff, packed & 0xff];
 };
 
 export const cleanPngMatteEdges = async (input: Blob): Promise<Blob> => {

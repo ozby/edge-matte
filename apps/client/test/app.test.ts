@@ -284,7 +284,7 @@ describe("upload flow controller", () => {
 
     await app.submitUpload();
 
-    expect(receivedCreateJobForm?.get("turnstileToken")).toBe("token-123");
+    expect(receivedCreateJobForm?.get("cf-turnstile-response")).toBe("token-123");
     expect(reset).toHaveBeenCalledTimes(1);
 
     app.requestDelete();
@@ -390,5 +390,109 @@ describe("upload flow controller", () => {
 
       expect(clickSpy).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it("handles malformed percent-encoding on /r/:id startup without throwing", async () => {
+    window.history.replaceState(null, "", "/r/%E0%A4%A");
+    const mount = document.createElement("div");
+    const { app } = createAppForTest(mount);
+
+    expect(app.getState().phase).toBe("result-loading");
+    await vi.waitFor(() => {
+      expect(app.getState().phase).toBe("result-missing");
+    });
+  });
+
+  it("disables confirm delete during in-flight deletion, dedupes double clicks, and recovers on failure", async () => {
+    const mount = document.createElement("div");
+    const { app, ui } = createAppForTest(mount);
+    const file = new File([PNG_BYTES], "sample.png", { type: "image/png" });
+
+    app.selectFile(file);
+    await app.submitUpload();
+    app.requestDelete();
+
+    let deleteCalls = 0;
+    let rejectDelete!: (error: Error) => void;
+    const baseFetch = globalThis.fetch;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo, init?: RequestInit) => {
+        const url = typeof input === "string" ? input : input.url;
+        if (url.includes("/api/jobs/job_test") && init?.method === "DELETE") {
+          deleteCalls += 1;
+          return new Promise<Response>((_, reject) => {
+            rejectDelete = reject;
+          });
+        }
+        return baseFetch(input, init);
+      }),
+    );
+
+    const firstDelete = app.confirmDelete();
+    const secondDelete = app.confirmDelete();
+    expect(deleteCalls).toBe(1);
+    expect(ui.confirmDeleteButton.disabled).toBe(true);
+    expect(ui.cancelDeleteButton.disabled).toBe(true);
+    expect(ui.submitButton.disabled).toBe(true);
+
+    rejectDelete(new Error("delete failed"));
+    await Promise.all([firstDelete, secondDelete]);
+
+    expect(app.getState()).toMatchObject({ phase: "error", recoverable: false });
+    expect(ui.confirmDeleteButton.disabled).toBe(false);
+    expect(ui.cancelDeleteButton.disabled).toBe(false);
+    expect(ui.submitButton.disabled).toBe(true);
+  });
+
+  it("keeps submitButton disabled in error phase when no file is selected", async () => {
+    deleteJobResponse = new Response(JSON.stringify({ error: { code: "invalid_request" } }), {
+      status: 400,
+      headers: { "content-type": "application/json" },
+    });
+    const mount = document.createElement("div");
+    const { app, ui } = createAppForTest(mount);
+    const file = new File([PNG_BYTES], "sample.png", { type: "image/png" });
+
+    app.selectFile(file);
+    await app.submitUpload();
+    app.requestDelete();
+    await app.confirmDelete();
+
+    expect(app.getState().phase).toBe("error");
+    expect(ui.submitButton.disabled).toBe(true);
+  });
+
+  it("handles rejected and overlapping copyResultUrl calls without unhandled errors or stale label resets", async () => {
+    vi.useFakeTimers();
+    try {
+      const mount = document.createElement("div");
+      const { app, ui } = createAppForTest(mount);
+      const file = new File([PNG_BYTES], "sample.png", { type: "image/png" });
+
+      app.selectFile(file);
+      await app.submitUpload();
+
+      const writeText = vi
+        .fn<(_text: string) => Promise<void>>()
+        .mockRejectedValueOnce(new Error("clipboard denied"))
+        .mockResolvedValueOnce(undefined)
+        .mockResolvedValueOnce(undefined);
+      vi.stubGlobal("navigator", { clipboard: { writeText } });
+
+      await expect(app.copyResultUrl()).resolves.toBeUndefined();
+      expect(ui.copyButton.textContent?.trim()).toBe("Copy URL");
+
+      await app.copyResultUrl();
+      expect(ui.copyButton.textContent).toBe("Copied!");
+      vi.advanceTimersByTime(1000);
+      await app.copyResultUrl();
+      vi.advanceTimersByTime(600);
+      expect(ui.copyButton.textContent).toBe("Copied!");
+      vi.advanceTimersByTime(900);
+      expect(ui.copyButton.textContent?.trim()).toBe("Copy URL");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

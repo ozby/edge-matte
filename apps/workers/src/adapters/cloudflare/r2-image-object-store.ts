@@ -27,12 +27,14 @@ export class R2ImageObjectStore implements ImageObjectStore {
     if (!object) {
       return null;
     }
-    return new Response(object.body, {
-      headers: {
-        "content-type": object.httpMetadata?.contentType ?? "application/octet-stream",
-        "cache-control": "no-store",
-      },
-    });
+    const headers: Record<string, string> = {
+      "content-type": object.httpMetadata?.contentType ?? "application/octet-stream",
+      "cache-control": "no-store",
+    };
+    if (typeof object.httpEtag === "string" && object.httpEtag.length > 0) {
+      headers.etag = object.httpEtag;
+    }
+    return new Response(object.body, { headers });
   }
 
   async getOriginal(id: string): Promise<Response | null> {
@@ -44,7 +46,7 @@ export class R2ImageObjectStore implements ImageObjectStore {
   }
 
   async deleteAll(job: ImageJob): Promise<void> {
-    await this.bucket.delete(deriveObjectKeys(job.id).original);
-    await this.bucket.delete(deriveObjectKeys(job.id).processed);
+    const keys = deriveObjectKeys(job.id);
+    await this.bucket.delete([keys.original, keys.processed]);
   }
 }

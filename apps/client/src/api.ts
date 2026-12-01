@@ -10,6 +10,8 @@ const parseError = async (response: Response): Promise<string> => {
   }
 };
 
+export const TURNSTILE_TOKEN_FIELD = "cf-turnstile-response";
+
 export interface CreateJobOptions {
   turnstileToken?: string | null;
 }
@@ -21,7 +23,7 @@ export const createJob = async (
   const form = new FormData();
   form.set("file", file);
   if (options.turnstileToken) {
-    form.set("turnstileToken", options.turnstileToken);
+    form.set(TURNSTILE_TOKEN_FIELD, options.turnstileToken);
   }
   const response = await fetch("/api/jobs", { method: "POST", body: form });
   if (!response.ok) {

@@ -3,7 +3,9 @@ import {
   MAX_MATTE_CLEANUP_PIXELS,
   cleanPngMatteEdges,
   decodePngRgba,
+  dominantLowAlphaColor,
   encodePngRgba,
+  extractIdatBytes,
 } from "#adapters/cloudflare/png-matte-edge-cleaner";
 
 const PNG_SIG = Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
@@ -258,5 +260,62 @@ describe("PNG matte edge cleaner", () => {
     await expect(cleanPngMatteEdges(oversizedIdat)).rejects.toThrow(
       /exceeds expected scanline byte length/u,
     );
+  });
+
+  it("preserves exact quantized dominant color across >255 counts, ties, #000000 black, and fully opaque inputs", async () => {
+    const over255 = new Uint8Array(300 * 4);
+    for (let i = 0; i < 300; i += 1) {
+      over255.set([10, 20, 30, 64], i * 4);
+    }
+    expect(dominantLowAlphaColor(over255)).toEqual([10, 20, 30]);
+
+    const tieOrderA = Uint8Array.of(0, 0, 0, 64, 240, 240, 240, 64);
+    expect(dominantLowAlphaColor(tieOrderA)).toEqual([0, 0, 0]);
+
+    const tieOrderB = Uint8Array.of(240, 240, 240, 64, 0, 0, 0, 64);
+    expect(dominantLowAlphaColor(tieOrderB)).toEqual([240, 240, 240]);
+
+    const opaqueOnly = Uint8Array.of(12, 34, 56, 255, 78, 90, 123, 255);
+    expect(dominantLowAlphaColor(opaqueOnly)).toBeNull();
+
+    const opaquePng = await encodePngRgba({ width: 2, height: 1, rgba: opaqueOnly });
+    expect(await cleanPngMatteEdges(opaquePng)).toBe(opaquePng);
+  });
+
+  it("avoids copying single-IDAT slices while concatenating multi-IDAT chunks", async () => {
+    const singleIdatPng = await encodePngRgba({
+      width: 1,
+      height: 1,
+      rgba: Uint8Array.of(10, 20, 30, 255),
+    });
+    const singleBytes = new Uint8Array(await singleIdatPng.arrayBuffer());
+    const singleIdat = extractIdatBytes(singleBytes);
+    expect(singleIdat.buffer).toBe(singleBytes.buffer);
+    expect(singleIdat.byteLength).toBeGreaterThan(0);
+
+    const ihdr = new Uint8Array(13);
+    writeUint32(ihdr, 0, 1);
+    writeUint32(ihdr, 4, 1);
+    ihdr[8] = 8;
+    ihdr[9] = 6;
+    const partA = singleIdat.subarray(0, Math.floor(singleIdat.length / 2));
+    const partB = singleIdat.subarray(Math.floor(singleIdat.length / 2));
+    const multiIdatPng = new Uint8Array(
+      PNG_SIG.length + 25 + (12 + partA.length) + (12 + partB.length) + 12,
+    );
+    let offset = 0;
+    for (const chunk of [
+      PNG_SIG,
+      makeChunk("IHDR", ihdr),
+      makeChunk("IDAT", partA),
+      makeChunk("IDAT", partB),
+      makeChunk("IEND"),
+    ]) {
+      multiIdatPng.set(chunk, offset);
+      offset += chunk.length;
+    }
+
+    const combined = extractIdatBytes(multiIdatPng);
+    expect(combined).toStrictEqual(singleIdat);
   });
 });
