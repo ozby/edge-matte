@@ -11,19 +11,32 @@ tags:
   - "docs"
   - "cleanup"
 approvals: []
-title: Scrub public wording across tracked files
+title: Scrub public wording across live tracked files
 owner: ozby
+review_dispositions:
+  - finding_id: gate:3a9a7b9fac74046e:claude:claude-sonnet-5-5#1
+    disposition: fixed
+    evidence: Replaced single-file PDF ignore entry in .gitignore and .npmignore with neutral '*.pdf' exclusion, added acceptance checks via git check-ignore, pnpm pack --dry-run, and *.pdf assertions in test/check-architecture-drift.test.ts (Decision D2).
+  - finding_id: gate:3a9a7b9fac74046e:claude:claude-sonnet-5-5#2
+    disposition: fixed
+    evidence: Enumerated explicit target substrings, excluded historical blueprints out of scope, added acceptance checks for findForbiddenDocMatches in test/check-architecture-drift.test.ts plus repo-wide git grep excluding blueprints/.
+  - finding_id: gate:3a9a7b9fac74046e:claude:claude-sonnet-5-5#3
+    disposition: fixed
+    evidence: Replaced retired single-use migration substrings with *.pdf path-based ignore + git ls-files checks and framing wording guards via exported findForbiddenDocMatches in test/check-architecture-drift.test.ts with a negative unit test case.
+  - finding_id: gate:3a9a7b9fac74046e:claude:claude-sonnet-5-5#4
+    disposition: fixed
+    evidence: Dropped the conditional flat-blueprints clause and strictly bounded scope to the 7 live non-blueprint files in Task 1.1 Files and Non-goals (Decision D1).
 ---
 
-# Scrub public wording across tracked files
+# Scrub public wording across live tracked files
 
-**Goal:** Remove internal bootstrap, source-brief, and review-framing wording from tracked files while keeping `edge-matte.ozby.dev` contracts, tests, and Webpresso / vite-plus quality gates green.
+**Goal:** Replace internal bootstrap, source-brief, and review-framing wording across the 7 live repository files with clean open-source phrasing while preserving `.gitignore`/`.npmignore` PDF exclusion rules and strengthening `test/check-architecture-drift.test.ts` coverage for `edge-matte.ozby.dev` and Webpresso / `vite-plus` quality gates.
 
 ## Product wedge anchor
 
-- **Stage outcome:** Tracked files present EdgeMatte cleanly as an open-source Cloudflare Worker app with zero stray bootstrap or internal review phrasing.
-- **Consuming surface:** Public repository surfaces (`.gitignore`, `.npmignore`, `docs/`, `apps/e2e/journeys/smoke.smoke.test.ts`, `test/check-architecture-drift.test.ts`, and `blueprints/`).
-- **New user-visible capability:** External readers see accurate, product-focused repository docs and tests aligned with `edge-matte.ozby.dev`.
+- **Stage outcome:** All live public surfaces (`.gitignore`, `.npmignore`, `docs/`, `apps/e2e/journeys/smoke.smoke.test.ts`, and `test/check-architecture-drift.test.ts`) use clear open-source EdgeMatte wording while historical `blueprints/archived/` and `blueprints/completed/` records remain untouched in this blueprint-scoped PR.
+- **Consuming surface:** Public repository surfaces (`.gitignore`, `.npmignore`, `docs/edge-matte-execution-sheet.md`, `docs/research/*.md`, `apps/e2e/journeys/smoke.smoke.test.ts`, and `test/check-architecture-drift.test.ts`).
+- **New user-visible capability:** External readers see accurate, product-focused repository docs, ignore rules, and tests aligned with `edge-matte.ozby.dev`, backed by regression tests that cover `.pdf` ignore guarantees and all live doc surfaces.
 
 ## Summary
 
@@ -31,15 +44,15 @@ owner: ozby
 - [Architecture contract](../../../docs/architecture.contract.json)
 - Production deployment target: `edge-matte.ozby.dev`
 
-Scrubs stray bootstrap, source-brief, and review-framing phrasing across the live files (`.gitignore`, `.npmignore`, `test/check-architecture-drift.test.ts`, `apps/e2e/journeys/smoke.smoke.test.ts`, `docs/research/*.md`, `docs/edge-matte-execution-sheet.md`) and unsealed legacy flat blueprints if lifecycle checks allow (leaving the sealed `blueprints/completed/harden-pipeline-and-docs/` directory untouched), without altering runtime code or Webpresso / vite-plus automation.
+Targets strictly the 7 live files outside `blueprints/` (historical `blueprints/archived/**` and `blueprints/completed/**` are explicitly out of scope here per `UG_TASK_FILE_PATH_PROTECTED` and sealed review ledger integrity). Replaces the bootstrap PDF note in `.gitignore` and `.npmignore` with a general `*.pdf` ignore rule, updates `apps/e2e/journeys/smoke.smoke.test.ts`, cleans `docs/edge-matte-execution-sheet.md` and `docs/research/*.md`, and upgrades `test/check-architecture-drift.test.ts` with a pure `findForbiddenDocMatches` helper tested against a planted failing input and expanded `activeDocFiles` coverage, while keeping all Webpresso and `vite-plus` automation unchanged.
 
 ## Architecture before
 
-No topology, routing, or deployment boundary changes. Selected ignore files, test descriptions, research notes, and historical blueprints still contain early bootstrap and framing language.
+No topology, routing, or deployment boundary changes. `.gitignore` (lines 1-2) and `.npmignore` (lines 5-6) use bootstrap-specific source comments targeting a single PDF filename; `apps/e2e/journeys/smoke.smoke.test.ts` (line 13), `docs/edge-matte-execution-sheet.md` (line 125), and two `docs/research/*.md` files contain framing phrasing (`reviewer-visible`, `company-neutral`, `private task`); and `test/check-architecture-drift.test.ts` checks a subset of docs using four retired bootstrap substring patterns without checking `.gitignore`, `.npmignore`, `docs/edge-matte-execution-sheet.md`, `docs/research/2026-05-27-image-transform-infra-best-practices.md`, or `apps/e2e/journeys/smoke.smoke.test.ts`.
 
 ## Architecture after
 
-No topology, routing, or deployment boundary changes. All tracked repository files use clear open-source EdgeMatte wording while preserving existing Webpresso and vite-plus verification contracts.
+No topology, routing, or deployment boundary changes. `.gitignore` and `.npmignore` ignore `*.pdf` generically with neutral comments, verified by `git check-ignore` and `pnpm pack --dry-run` plus zero tracked PDFs in `git ls-files`; the 3 `docs/` files and `apps/e2e/journeys/smoke.smoke.test.ts` use clear public wording; and `test/check-architecture-drift.test.ts` exports `findForbiddenDocMatches`, covers all active `docs/` files, asserts `.gitignore` / `.npmignore` `*.pdf` protection and `smoke.smoke.test.ts` naming, replaces the four dead single-use migration substrings (keeping the architectural drift regexes plus `company-neutral`, `reviewer-visible`, `private task`, `submission blocker`, and `.pdf` reference guards), and includes a negative unit test proving a planted forbidden match still fails.
 
 ## Quick Reference (Execution Waves)
 
@@ -48,9 +61,9 @@ No topology, routing, or deployment boundary changes. All tracked repository fil
 | **Wave 1**        | 1.1   | None         | 1 agent        |
 | **Critical path** | 1.1   | --           | 1 wave         |
 
-### Phase 1: Wording Cleanup [Complexity: XS]
+### Phase 1: Live Surface Wording Cleanup [Complexity: XS]
 
-#### [docs] Task 1.1: Scrub stray wording across ignore files, tests, and docs
+#### [docs] Task 1.1: Scrub live ignore files, docs, smoke test label, and drift guards
 
 **Status:** todo
 
@@ -68,30 +81,32 @@ No topology, routing, or deployment boundary changes. All tracked repository fil
 
 **Change:**
 
-Remove the local bootstrap ignore block from `.gitignore` and `.npmignore`, remove the redundant bootstrap substring regexes from `test/check-architecture-drift.test.ts` while keeping the legitimate architecture-drift assertions, rename the shell smoke test description in `apps/e2e/journeys/smoke.smoke.test.ts`, and reword the remaining bootstrap and review-framing sentences across `docs/`.
+In `.gitignore` (lines 1-2) and `.npmignore` (lines 5-6), replace the bootstrap comment and single filename entry with `# Local PDF documents` and `*.pdf` so any local PDF continues to be excluded from git commits and npm tarballs without exposing internal notes. In `apps/e2e/journeys/smoke.smoke.test.ts` (line 13), rename the test case description from `"serves the reviewer-visible SPA shell from /"` to `"serves the SPA shell from /"` while keeping `/health` and `/` assertions intact. In `docs/research/2026-05-27-image-transform-infra-best-practices.md`, change line 14 to `Build **EdgeMatte** as a single public Cloudflare Worker app:`, change line 52 to `Initial bootstrap state prior to app scaffolding.`, and change line 56 to `- **IngestLens README:** public-facing repo narrative, quickstart path, and architecture proof points.`. In `docs/research/2026-05-27-cloudflare-native-image-transform-service.md`, change line 13 to `> Build a public OSS reference app for a typed image matting pipeline on Cloudflare Workers, R2, and Cloudflare Images.` and line 196 to `- Keep the repo public and MIT licensed.`. In `docs/edge-matte-execution-sheet.md` (line 125), change `- reviewer-visible journey works locally` to `- end-to-end upload-to-delete journey works locally`. In `test/check-architecture-drift.test.ts`, retire the four dead initial-migration substrings (`task.pdf`, `YC company`, `interview exercise`, `submission blocker` except preserving a clean framing guard via `company-neutral`, `reviewer-visible`, `private task`, `submission blocker`) because `.pdf` exclusion is now enforced generically by `*.pdf` in `.gitignore` and `.npmignore` and bootstrap wording has migrated; expand `activeDocFiles` to include `docs/research/2026-05-27-image-transform-infra-best-practices.md` and `docs/edge-matte-execution-sheet.md`; assert `.gitignore` and `.npmignore` contain `*.pdf`, zero `.pdf` files are tracked, and `apps/e2e/journeys/smoke.smoke.test.ts` defines `"serves the SPA shell from /"`; and extract `findForbiddenDocMatches` with a negative unit test proving a planted forbidden pattern causes failure.
 
 **Verify:**
 
 - [A1] `wp format --check --files apps/e2e/journeys/smoke.smoke.test.ts test/check-architecture-drift.test.ts docs/edge-matte-execution-sheet.md docs/research/2026-05-27-image-transform-infra-best-practices.md docs/research/2026-05-27-cloudflare-native-image-transform-service.md`
 - [A2] `wp lint --files apps/e2e/journeys/smoke.smoke.test.ts test/check-architecture-drift.test.ts`
-- [A3] `wp test --files apps/e2e/src/e2e-suite-manifest.test.ts`
+- [A3] `wp test --files test/check-architecture-drift.test.ts apps/e2e/src/e2e-suite-manifest.test.ts`
 
 **Acceptance:**
 
-- [ ] [A1] Scoped formatting passes for edited code, test, and doc files.
+- [ ] [A1] Scoped formatting passes for all edited code, test, and doc files.
 - [ ] [A2] Scoped lint exits 0 with zero violations.
-- [ ] [A3] Existing E2E manifest suite passes alongside full test/audit runs (`vp run test`, `wp audit architecture-drift --root .`, `wp audit docs-frontmatter`, `wp audit blueprint-lifecycle`, `wp run verify:secrets`).
+- [ ] [A3] Updated `test/check-architecture-drift.test.ts` (including its negative planted-violation test, `*.pdf` ignore-rule assertions, and `smoke.smoke.test.ts` title assertion) and `apps/e2e/src/e2e-suite-manifest.test.ts` pass; full `vp run test`, `git check-ignore -v --no-index sample.pdf`, `pnpm pack --dry-run` (verifying no `.pdf` files), `wp run --filter @edge-matte/e2e e2e:run -- --suite smoke`, `git grep` across all non-blueprint tracked files showing zero hits for `company-neutral`, `reviewer-visible`, `private task`, `submission blocker`, `task.pdf`, `assessment`, `take-home`, and `wp audit architecture-drift --root .`, `wp audit docs-frontmatter`, `wp audit blueprint-lifecycle`, `wp run verify:secrets` all pass before merge.
 
 ## Non-goals
 
+- Modifying historical `blueprints/archived/**` or `blueprints/completed/**` files (forbidden in blueprint task `Files:` by `UG_TASK_FILE_PATH_PROTECTED` and sealed review ledger digests; historical blueprint cleanup, if desired, is a separate documentation-only PR outside this blueprint).
 - Modifying Worker runtime logic, client UI behavior, Pulumi infrastructure, GitHub Actions workflows, or git commit history.
 
 ## Edge Cases and Error Handling
 
 | Edge Case | Risk | Solution | Task |
 | --------- | ---- | -------- | ---- |
-| Architecture-drift or scaffold tests expect preserved doc phrases | Test failure after doc wording edit | Retain all legitimate assertions in `test/check-architecture-drift.test.ts` and run full `vp run test` | 1.1 |
-| Completed blueprint review artifacts vs `_overview.md` edits | Lifecycle audit mismatch | Validate with `wp audit blueprint-lifecycle` after edits and inspect diffs before committing | 1.1 |
+| Deleting single-file PDF ignore leaves local PDFs unignored | Accidental commit or npm pack inclusion of local `.pdf` | Replace with `*.pdf` in both `.gitignore` and `.npmignore`, assert rule presence in `test/check-architecture-drift.test.ts`, and check `git check-ignore` + `pnpm pack --dry-run` | 1.1 |
+| Renaming `smoke.smoke.test.ts` test title affects E2E smoke execution | Broken smoke discovery or run failure | Assert `"serves the SPA shell from /"` in `check-architecture-drift.test.ts`, run `e2e-suite-manifest.test.ts`, and execute the local `smoke` suite before PR merge | 1.1 |
+| Removing dead migration substrings weakens doc-drift checks | Reintroduction of internal framing wording | Keep architecture regexes plus `company-neutral`, `reviewer-visible`, `private task`, and `submission blocker` guards via `findForbiddenDocMatches` with a negative unit test | 1.1 |
 
 ## Trust Dossier
 
@@ -99,30 +114,32 @@ Remove the local bootstrap ignore block from `.gitignore` and `.npmignore`, remo
 
 - promotion-ready: true
 - unresolved-count: 0
-- verified-at: 2026-12-02T10:12:00.000Z
+- verified-at: 2026-12-02T10:17:00.000Z
 - trust-gate-version: v1
 
 ### Material Claims
 
-| ID  | Claim                                                                                                          | Evidence                                                      |
-| --- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| C1  | `.gitignore` lines 1-2 and `.npmignore` lines 5-6 exclude local bootstrap PDF notes independently of runtime.  | repo:.gitignore; repo:.npmignore                              |
-| C2  | `test/check-architecture-drift.test.ts` `forbiddenPatterns` mixes architecture checks with retired substrings. | repo:test/check-architecture-drift.test.ts                    |
-| C3  | `apps/e2e/journeys/smoke.smoke.test.ts` line 13 labels the root `/` shell test with framing wording.           | repo:apps/e2e/journeys/smoke.smoke.test.ts                    |
-| C4  | Three files in `docs/` contain the remaining bootstrap and framing wording hits on live surfaces.                | repo:docs/edge-matte-execution-sheet.md; repo:docs/research/2026-05-27-image-transform-infra-best-practices.md |
+| ID  | Claim                                                                                                                         | Evidence                                                                                                                                                       |
+| --- | ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| C1  | `.gitignore` lines 1-2 and `.npmignore` lines 5-6 currently exclude a bootstrap filename with an internal assessment comment. | repo:.gitignore; repo:.npmignore                                                                                                                               |
+| C2  | `test/check-architecture-drift.test.ts` `forbiddenPatterns` (lines 85-97) omits `docs/edge-matte-execution-sheet.md` and `docs/research/2026-05-27-image-transform-infra-best-practices.md`. | repo:test/check-architecture-drift.test.ts                                                                                                                     |
+| C3  | `apps/e2e/journeys/smoke.smoke.test.ts` line 13 labels the root `/` shell test `"serves the reviewer-visible SPA shell from /"`. | repo:apps/e2e/journeys/smoke.smoke.test.ts                                                                                                                     |
+| C4  | Three live `docs/` files (`docs/edge-matte-execution-sheet.md`, `docs/research/2026-05-27-image-transform-infra-best-practices.md`, `docs/research/2026-05-27-cloudflare-native-image-transform-service.md`) contain framing wording. | repo:docs/edge-matte-execution-sheet.md; repo:docs/research/2026-05-27-image-transform-infra-best-practices.md; repo:docs/research/2026-05-27-cloudflare-native-image-transform-service.md |
 
 ### Material Decisions
 
-| ID  | Decision                                        | Chosen option                                                   | Rejected alternatives                                           | Rationale                                                                                   |
-| --- | ----------------------------------------------- | --------------------------------------------------------------- | --------------------------------------------------------------- | --------------------------------------------------------------- |
-| D1  | Scope of wording cleanup across tracked files   | Clean all 7 live surfaces (plus unsealed legacy flat blueprints if `wp audit blueprint-lifecycle` permits) | Rewriting git history or modifying sealed v2 blueprint review ledgers | Cleans external-facing files safely while preserving sealed review ledgers and commit history. |
+| ID  | Decision                                      | Chosen option                                                        | Rejected alternatives                                                    | Rationale                                                                                                                    |
+| --- | --------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| D1  | Scope of wording cleanup across tracked files | Strictly the 7 live files outside `blueprints/`                      | Mixing `blueprints/archived/**` or `blueprints/completed/**` into task `Files:` | `UG_TASK_FILE_PATH_PROTECTED` forbids blueprint paths in task `Files:` and `completed/harden-pipeline-and-docs` holds a sealed ledger; bounding strictly to 7 live files eliminates open scope conditionals. |
+| D2  | Replacement for bootstrap PDF ignore rules    | Neutral `*.pdf` exclusion in both `.gitignore` and `.npmignore`      | Simply deleting the ignore lines without a `.pdf` wildcard               | Guarantees no local `.pdf` can ever be committed or packed while removing internal source wording.                           |
 
 ### Promotion Gates
 
-| Gate   | Command                                                                                 | Expected outcome | Last result |
-| ------ | --------------------------------------------------------------------------------------- | ---------------- | ----------- |
-| Format | `wp format --check --files apps/e2e/journeys/smoke.smoke.test.ts`                       | All pass         | pass        |
-| Unit   | `wp test --files apps/e2e/src/e2e-suite-manifest.test.ts`                               | All pass         | pass        |
+| Gate   | Command                                                            | Expected outcome | Last result |
+| ------ | ------------------------------------------------------------------ | ---------------- | ----------- |
+| Format | `wp format --check --files apps/e2e/journeys/smoke.smoke.test.ts`  | All pass         | pass        |
+| Unit   | `wp test --files test/check-architecture-drift.test.ts`            | All pass         | pass        |
+| E2E    | `wp test --files apps/e2e/src/e2e-suite-manifest.test.ts`          | All pass         | pass        |
 
 ### Residual Unknowns
 
