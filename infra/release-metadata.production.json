@@ -3,5 +3,5 @@
   "durableObjectMigration": "none",
   "rolloutMode": "direct",
   "requiredChecks": ["production-smoke", "production-journey"],
-  "releaseVersion": "0.1.3"
+  "releaseVersion": "0.1.4"
 }
