@@ -32,11 +32,7 @@
   --success: #34d399;
 
   /* Type */
-  font-family:
-    "DM Sans",
-    system-ui,
-    -apple-system,
-    sans-serif;
+  font-family: "DM Sans", system-ui, -apple-system, sans-serif;
   font-optical-sizing: auto;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
