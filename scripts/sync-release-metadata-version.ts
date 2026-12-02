@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -8,8 +9,8 @@ if (typeof pkg.version !== "string" || pkg.version.length === 0) {
 }
 const metadataPath = join(root, "infra", "release-metadata.production.json");
 const metadata = JSON.parse(readFileSync(metadataPath, "utf8")) as Record<string, unknown>;
-if (metadata.releaseVersion === pkg.version) {
-  process.exit(0);
+if (metadata.releaseVersion !== pkg.version) {
+  metadata.releaseVersion = pkg.version;
+  writeFileSync(metadataPath, JSON.stringify(metadata, null, 2) + "\n", "utf8");
 }
-metadata.releaseVersion = pkg.version;
-writeFileSync(metadataPath, JSON.stringify(metadata, null, 2) + "\n", "utf8");
+execFileSync("vp", ["fmt", metadataPath], { cwd: root, stdio: "inherit" });
