@@ -98,7 +98,7 @@ void test("root package declares the shared CI toolchain without package-local w
     !pkg.devDependencies?.["@webpresso/agent-kit"],
     "root package must use global wp, not a local @webpresso/agent-kit devDependency",
   );
-  assert.equal(pkg.devDependencies?.["vite-plus"], "^0.2.1");
+  assert.equal(pkg.devDependencies?.["vite-plus"], "^1.8.0");
 });
 
 void test("package-local quality scripts route through wp surfaces", () => {
