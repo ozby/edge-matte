@@ -2,8 +2,8 @@
 # .npmignore file exists, so we mirror the existing publish exclusions here and
 # add the governance-only CODEOWNERS path.
 
-# Local assessment/source material
-task.pdf
+# Local PDF documents
+*.pdf
 
 # Agent/runtime state regenerated locally
 .agent/

@@ -10,7 +10,7 @@ verdict: adopt
 
 # Cloudflare-native image transformation service
 
-> Build a public, company-neutral OSS reference app for a typed image matting pipeline on Cloudflare Workers, R2, and Cloudflare Images.
+> Build a public OSS reference app for a typed image matting pipeline on Cloudflare Workers, R2, and Cloudflare Images.
 
 ## TL;DR
 
@@ -193,7 +193,7 @@ Implementation posture:
 - Use the Cloudflare-native provider path as the default for the live demo.
 - Keep remove.bg documented as an adapter-compatible alternative.
 - Use Cloudflare Images binding first. If account capability blocks it, switch to the URL-based Cloudflare Image Transformation fallback before adding WASM.
-- Keep the repo public, MIT licensed, and company-neutral.
+- Keep the repo public and MIT licensed.
 
 ## Sources
 

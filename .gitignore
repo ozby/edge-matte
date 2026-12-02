@@ -1,5 +1,5 @@
-# Local assessment/source material
-task.pdf
+# Local PDF documents
+*.pdf
 
 # Agent/runtime state regenerated locally
 .agent/

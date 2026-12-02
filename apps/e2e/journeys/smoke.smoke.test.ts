@@ -10,7 +10,7 @@ describe("local smoke coverage", () => {
     await expect(response.json()).resolves.toEqual({ status: "ok", version: "0.1.0" });
   });
 
-  it("serves the reviewer-visible SPA shell from /", async () => {
+  it("serves the SPA shell from /", async () => {
     const response = await fetch(new URL("/", baseUrl));
     expect(response.status).toBe(200);
     const html = await response.text();

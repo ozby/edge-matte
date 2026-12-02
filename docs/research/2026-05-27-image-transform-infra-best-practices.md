@@ -11,7 +11,7 @@ confidence: high
 
 ## Direct Recommendation
 
-Build **EdgeMatte** as a single public, company-neutral Cloudflare Worker app:
+Build **EdgeMatte** as a single public Cloudflare Worker app:
 
 ```text
 Browser UI
@@ -49,11 +49,11 @@ Use **Wrangler** for Worker deployment, routes, bindings, generated types, and s
 
 ## Repo-Local Context
 
-Current local working folder only contains the private task PDF and generated agent runtime state. There is no existing app scaffold.
+Initial app scaffolding state before worker/client creation.
 
 Reusable sibling patterns:
 
-- **IngestLens README:** public-facing repo narrative, reviewer path, architecture proof points, and "why worth reviewing" positioning.
+- **IngestLens README:** public-facing repo narrative, quickstart path, and architecture proof points.
 - **IngestLens Worker:** Hono app, exact CORS, route grouping, rate limits, typed env bindings.
 - **IngestLens infra:** Pulumi provisions durable resources; Wrangler deploys Worker-specific route/binding details.
 - **IngestLens tests:** node pool for pure units, Workers pool only for Cloudflare-native behavior.

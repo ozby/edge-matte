@@ -122,7 +122,7 @@ Start Blueprint 3 only when:
 
 Start Blueprint 4 only when:
 
-- reviewer-visible journey works locally
+- end-to-end upload-to-delete journey works locally
 - `smoke` and `upload-delete` are green
 - returned URL is visible/openable
 - delete flow ends in post-delete 404
