@@ -21,7 +21,7 @@
     "hono": "^4.13.23"
   },
   "devDependencies": {
-    "@cloudflare/vitest-pool-workers": "^0.23.0",
+    "@cloudflare/vitest-plugin": "^1.10.2",
     "@cloudflare/workers-types": "^4.20260528.1",
     "@stryker-mutator/core": "catalog:",
     "@stryker-mutator/typescript-checker": "catalog:",

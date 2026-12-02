@@ -141,7 +141,6 @@ BACKGROUND_PROVIDER = "cloudflare-images"
 [[env.production.r2_buckets]]
 binding = "IMAGES"
 bucket_name = "edge-matte-production-images"
-
 ```
 
 Pulumi owns only durable infrastructure:
