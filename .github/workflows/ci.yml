@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, "wp-queue/**"]
   pull_request:
   workflow_dispatch:
 
@@ -71,7 +71,8 @@ jobs:
     if: >-
       ${{
         (github.event_name == 'push' &&
-          !startsWith(github.event.head_commit.message, 'Version Packages')) ||
+          !startsWith(github.event.head_commit.message, 'Version Packages') &&
+          !startsWith(github.ref, 'refs/heads/wp-queue/')) ||
         (github.event_name == 'pull_request' &&
           github.event.pull_request.head.ref != 'changeset-release/main')
       }}
