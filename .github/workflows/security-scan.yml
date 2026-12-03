@@ -8,11 +8,43 @@ on:
     - cron: "0 3 * * *"
   workflow_dispatch:
 
+permissions: {}
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
 jobs:
   security:
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.ref != 'changeset-release/main' }}
-    uses: webpresso/github-actions/.github/workflows/webpresso-security.yml@2003ca953f336efb779165f748e1ad8408565428
+    permissions:
+      contents: read
+      packages: read
+      id-token: write
+    uses: webpresso/github-actions/.github/workflows/webpresso-security.yml@04ab217ab57b74e872a8ec4062bfdbd50f68e8b4
     with:
       install_command: vp install --frozen-lockfile
       security_command: vp exec secretlint "**/*"
       runner: ubuntu-latest
+
+  zizmor:
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.ref != 'changeset-release/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run zizmor
+        env:
+          ZIZMOR_VERSION: "1.28.0"
+          ZIZMOR_SHA256: "e87b67160194884e375a46a12c57ccc904f762b53845f254fab7f17d98809c09"
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl -sSL --fail-with-body --retry 4 --retry-delay 2 -o "${RUNNER_TEMP}/zizmor.tar.gz" \
+            "https://github.com/zizmorcore/zizmor/releases/download/v${ZIZMOR_VERSION}/zizmor-x86_64-unknown-linux-gnu.tar.gz"
+          echo "${ZIZMOR_SHA256}  ${RUNNER_TEMP}/zizmor.tar.gz" | sha256sum -c -
+          tar -xzf "${RUNNER_TEMP}/zizmor.tar.gz" -C "${RUNNER_TEMP}" zizmor
+          "${RUNNER_TEMP}/zizmor" --persona=regular --format=github --collect=default -- .

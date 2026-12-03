@@ -8,15 +8,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-permissions:
-  contents: write
-  pull-requests: write
-  packages: write
-  id-token: write
-  # cloudflare-preview/production request `checks: read`; a job-level
-  # permissions block REPLACES defaults, so it must be granted here or the
-  # entire caller fails at startup before any job is scheduled.
-  checks: read
+# No workflow-wide token scopes. Each job grants only the exact permissions
+# required for its work; `gate` runs with zero write/OIDC scopes.
+permissions: {}
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
@@ -26,10 +20,13 @@ jobs:
   release-preflight:
     name: release-preflight
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
     outputs:
       has_version_diff: ${{ steps.version-diff.outputs.has_version_diff }}
     steps:
-      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -38,7 +35,7 @@ jobs:
           node-version: "24.16.0"
           cache: true
           run-install: false
-      - uses: webpresso/github-actions/.github/actions/setup-wp@2003ca953f336efb779165f748e1ad8408565428
+      - uses: webpresso/github-actions/.github/actions/setup-wp@04ab217ab57b74e872a8ec4062bfdbd50f68e8b4
         with:
           version: "0.0.6"
           package-root: true
@@ -65,7 +62,13 @@ jobs:
   release:
     needs: release-preflight
     if: ${{ needs.release-preflight.outputs.has_version_diff == 'true' }}
-    uses: webpresso/github-actions/.github/workflows/changesets-release.yml@4e166b1106f74d9de3923c83ff691ae6ad822a8b
+    permissions:
+      contents: write
+      pull-requests: write
+      packages: write
+      id-token: write
+      checks: read
+    uses: webpresso/github-actions/.github/workflows/changesets-release.yml@04ab217ab57b74e872a8ec4062bfdbd50f68e8b4
     with:
       install_command: vp install --frozen-lockfile
       version_command: vp run version
@@ -79,6 +82,7 @@ jobs:
       - release
     if: ${{ always() }}
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       should_deploy: ${{ steps.release.outputs.should_deploy }}
       release_version: ${{ steps.release.outputs.release_version }}
@@ -111,7 +115,12 @@ jobs:
   deploy:
     needs: gate
     if: ${{ needs.gate.outputs.should_deploy == 'true' }}
-    uses: webpresso/github-actions/.github/workflows/cloudflare-production.yml@2003ca953f336efb779165f748e1ad8408565428
+    permissions:
+      contents: read
+      packages: read
+      id-token: write
+      checks: read
+    uses: webpresso/github-actions/.github/workflows/cloudflare-production.yml@04ab217ab57b74e872a8ec4062bfdbd50f68e8b4
     with:
       install_command: vp install --frozen-lockfile
       verify_command: |
