@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { setTimeout as delay } from "node:timers/promises";
 import { ensureClientDist } from "./src/ensure-client-dist";
 
 async function waitForHealth(baseUrl: string, timeoutMs: number): Promise<void> {
@@ -13,7 +14,7 @@ async function waitForHealth(baseUrl: string, timeoutMs: number): Promise<void> 
     } catch {
       // retry until timeout
     }
-    await new Promise((resolve) => setTimeout(resolve, 250));
+    await delay(250);
   }
 
   throw new Error(`Timed out waiting for local e2e server health at ${baseUrl}/health`);

@@ -2,6 +2,7 @@ import { mkdir, rm, stat } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
+import { setTimeout as delay } from "node:timers/promises";
 import { findRepoRoot } from "#repo-root";
 
 const repoRoot = findRepoRoot(import.meta.dirname);
@@ -25,7 +26,7 @@ async function waitForDist(timeoutMs: number): Promise<void> {
     if (await pathExists(distIndex)) {
       return;
     }
-    await new Promise((resolve) => setTimeout(resolve, 250));
+    await delay(250);
   }
 
   throw new Error(`Timed out waiting for apps/client/dist at ${distIndex}`);
