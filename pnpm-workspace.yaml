@@ -52,7 +52,7 @@ overrides:
   "pacote": ">=21.5.1"
   "qs": ">=6.16.0"
   "tmp": ">=0.2.6"
-  "tar": ">=7.5.21"
+  "tar": ">=7.5.24"
   "@vitest/browser": ">=5.1.0"
   "@opentelemetry/propagator-jaeger": ">=2.9.0"
   "sharp": ">=0.35.4"
