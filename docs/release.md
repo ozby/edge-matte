@@ -40,7 +40,7 @@ Reusable provider-specific deploy plumbing stays on a separate
 **private/internal** Cloudflare/Pulumi package boundary. Do not treat that
 package as part of the Webpresso app, and do not treat reuse as automatic permission
 to publish it. Any later public promotion must be planned separately and pass
-`catalog/agent/rules/public-package-safety.md` expectations plus tarball and
+the `public-package-safety` rule expectations plus tarball and
 denied-content review before release.
 
 For the visual version of this split, see the Mermaid charts in
