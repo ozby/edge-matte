@@ -190,10 +190,10 @@ wp config secrets show   # should report the shared secret-provider selection af
 wp run verify:secrets
 wp audit absolute-path-policy --root .  # canonical shared audit surface
 wp run audit:secret-provider-quarantine
-wp run -r check-types
-wp run -r lint
+wp run check-types
+wp run lint
 wp run test
-wp run -r build
+wp run build
 
 # Local journey verification
 wp run e2e -- --suite smoke
@@ -213,8 +213,8 @@ One-time platform setup (before first production deploy):
 2. **GitHub Actions** — add `CI_SECRET_PROVIDER_TOKEN_PREVIEW` and `CI_SECRET_PROVIDER_TOKEN_PRODUCTION`
    (see [secrets](./secrets.md#github-actions-bootstrap)). Do not add raw
    `CLOUDFLARE_API_TOKEN` as GitHub repository secrets.
-3. **Images binding** — ensure `IMAGES` is bound in production Wrangler config
-   when IR-5 lands.
+3. **Images binding** — verify `[env.production.images]` binds `IMAGES` in
+   [`apps/workers/wrangler.toml`](../apps/workers/wrangler.toml).
 
 There are no hidden manual deploy steps beyond provider setup documented here
 and in [`docs/secrets.md`](./secrets.md).
