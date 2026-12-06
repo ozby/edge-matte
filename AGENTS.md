@@ -44,15 +44,15 @@ Use blueprints for non-trivial work. Specs live in
 verification commands, and acceptance criteria current before execution.
 
 For non-trivial changes, run repo lifecycle tooling before edits. Single
-blueprint: `./bin/wp blueprint start <slug>` creates/binds its owner worktree;
+blueprint: `wp blueprint start <slug>` creates/binds its owner worktree;
 do not pre-create `wp worktree new bp/<slug>`. Never edit on `main`. PRs are
 for review/landing. Non-`*.md` PRs need a changed blueprint unless
 `Blueprint-exempt: <reason>` or Dependabot dependency-only. Full rule:
 `.agent/rules/pre-implementation.md` § Blueprint gate.
 
-Ultragoal: never use main as controller. Use `./bin/wp worktree new
-bp/ultragoal-<slug> --base origin/main`; run `./bin/wp blueprint start
-<slug>` there. After merge run `./bin/wp worktree merge-cleanup
+Ultragoal: never use main as controller. Use `wp worktree new
+bp/ultragoal-<slug> --base origin/main`; run `wp blueprint start
+<slug>` there. After merge run `wp worktree merge-cleanup
 <merged-worktree> --base origin/main`; do not claim done while the
 merged worktree remains.
 
@@ -73,7 +73,7 @@ Catalog-owned surfaces:
 
 Before claiming completion, run the narrowest checks that prove the change:
 
-- agent-kit MCP tools first when available; otherwise the repo wrapper
+- wp MCP tools first when available; otherwise the repo wrapper
 - typecheck
 - lint / format check
 - affected tests

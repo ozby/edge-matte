@@ -97,7 +97,6 @@ void test("architecture contract and active docs stay aligned with live runtime 
     "VISION.md",
     "AGENTS.md",
     "docs/architecture.md",
-    "docs/edge-matte-execution-sheet.md",
     "docs/research/2026-05-27-cloudflare-native-image-transform-service.md",
     "docs/research/2026-05-27-image-transform-infra-best-practices.md",
     "docs/research/2026-05-28-background-removal-cloudflare-workers.md",
