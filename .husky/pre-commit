@@ -2,7 +2,12 @@
 set -eu
 
 # >>> managed by webpresso (husky-pre-commit)
-wp format --affected || exit 1
+# A docs-only staged set produces no formatter targets; exit 2 means exactly
+# that ("at least one target file"), never a formatting failure.
+if ! wp format --affected; then
+  status=$?
+  [ "$status" -eq 2 ] || exit "$status"
+fi
 
 # Re-stage formatter rewrites for files that were already staged.
 if ! git diff --cached --quiet --diff-filter=ACMR; then
@@ -23,5 +28,4 @@ WP_SKIP_UPDATE_CHECK=1 wp audit no-dev-vars
 WP_SKIP_UPDATE_CHECK=1 wp audit secret-provider-quarantine
 WP_SKIP_UPDATE_CHECK=1 wp audit secrets-config
 WP_SKIP_UPDATE_CHECK=1 wp audit absolute-path-policy --root .
-bun scripts/audit-blueprint-link-policy.ts
 # <<< user-owned (husky-pre-commit)

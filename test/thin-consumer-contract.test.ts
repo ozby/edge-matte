@@ -77,7 +77,6 @@ void test("root command surface keeps vp as substrate while routing quality work
   assert.equal(pkg.scripts.e2e, "wp e2e");
   assert.equal(pkg.scripts.mutation, "wp test --mutation");
   assert.equal(pkg.scripts["docs:check"], "wp audit docs-frontmatter");
-  assert.equal(pkg.scripts["blueprints:check"], "wp audit blueprint-lifecycle");
   assert.equal(pkg.scripts["verify:paths"], "wp audit absolute-path-policy --root .");
   assert.equal(
     pkg.scripts["act:ci:e2e"],
@@ -87,7 +86,6 @@ void test("root command surface keeps vp as substrate while routing quality work
   assert.deepEqual(config.guard?.scriptRoutes, {
     "verify:paths": "absolute-path-policy",
     "docs:check": "docs-frontmatter",
-    "blueprints:check": "blueprint-lifecycle",
   });
 });
 

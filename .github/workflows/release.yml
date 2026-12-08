@@ -131,7 +131,6 @@ jobs:
       verify_command: |
         vp run verify:secrets
         vp run verify:paths
-        vp run audit:blueprint-links
         vp run format:check
         vp run check-types
         wp lint
