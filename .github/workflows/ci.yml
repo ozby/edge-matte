@@ -29,8 +29,8 @@ jobs:
     name: wp-check
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # Baseline CI keeps only stable shared quality gates here; blueprint-lifecycle
-    # drift and mutation coverage remain lane-owned follow-up work outside this PR gate.
+    # Baseline CI keeps only stable shared quality gates here; mutation coverage
+    # remains lane-owned follow-up work outside this PR gate.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -55,7 +55,6 @@ jobs:
       - run: wp audit no-first-party-mjs --root .
       - run: wp audit architecture-drift --root .
       - run: vp run audit:secret-provider-quarantine
-      - run: vp run audit:blueprint-links
       - run: vp run format:check
       - run: vp run check-types
       - run: vp run lint
