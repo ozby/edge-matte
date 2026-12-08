@@ -38,10 +38,10 @@ Codex routing instruction surface:
 
 ## Plan
 
-Use blueprints for non-trivial work. Specs live in
-[`blueprints/`](./blueprints/) with lifecycle directories such as
-`planned/`, `in-progress/`, and `completed/`. Keep tasks, dependencies,
-verification commands, and acceptance criteria current before execution.
+Use blueprints for non-trivial work. Specs live in the platform blueprint store
+(`wp blueprint`) with lifecycle states such as `planned`, `in-progress`, and
+`completed`. Keep tasks, dependencies, verification commands, and acceptance
+criteria current before execution.
 
 For non-trivial changes, run repo lifecycle tooling before edits. Single
 blueprint: `wp blueprint start <slug>` creates/binds its owner worktree;
@@ -123,7 +123,7 @@ Authoritative order for architecture decisions:
 
 1. `docs/architecture.md`
 2. `docs/architecture.contract.json`
-3. active blueprints under `blueprints/`
+3. active blueprints in the platform blueprint store
 4. supporting research under `docs/research/`
 
 If these disagree, update them in the same change.
@@ -213,8 +213,8 @@ Enforced checks:
 
 ## Durable planning surface
 
-- Materialized by setup: blueprint lifecycle directories under `blueprints/`.
-- Put blueprint-owned PRDs and test specs under `blueprints/`, next to the blueprint they refine.
+- Blueprint plans, tasks, and evidence live in the platform blueprint store (`wp blueprint`).
+- Keep blueprint-owned PRDs and test specs with the blueprint or in `docs/`.
 - Generated on demand (not created by setup): boundary contracts at `.agent/planning/contracts/`, lifecycle state at `.agent/planning/state/`, session notes at `.agent/planning/notepad.md`, and project memory at `.agent/planning/project-memory.json`.
 
 If work changes workspace ownership, build boundaries, or cross-package consumption mode, update the relevant boundary contract before claiming the plan is ready.
