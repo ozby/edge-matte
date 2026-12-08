@@ -50,8 +50,7 @@
     "packageManager": "vp-only",
     "scriptRoutes": {
       "verify:paths": "absolute-path-policy",
-      "docs:check": "docs-frontmatter",
-      "blueprints:check": "blueprint-lifecycle"
+      "docs:check": "docs-frontmatter"
     }
   },
   "rules": {
