@@ -2,32 +2,30 @@
 
 # Operating Contract
 
-Prefer repo-local instructions when more specific.
-Keep changes small, reviewable, and verified.
-
 ## Setup after clone
 
 ```bash
-vp install && wp run setup:agent  # setup:agent runs wp setup, which scaffolds .agent/, AGENTS.md, hooks, and runs wp sync
+vp install && wp run setup:agent
 ```
 
-agent-kit's catalog is the single source of truth for generated agent surfaces.
-Agent-kit owns generated agent surfaces here; Webpresso CLI owns the end-user command surface.
+Run it in every fresh worktree before the first commit; `wp worktree new` hydrates deps itself.
 
-- Optional agent tools can be WP-owned with `wp install codex|claude-code|opencode` or `wp install oh-my opencode`; `openagent` aliases the latter, and WP-owned scopes use `wp update`.
+The Webpresso catalog is the source of truth for generated agent surfaces; `wp`
+owns the end-user command surface.
+
+- Host CLIs (`codex`, `claude`, `opencode`, `agy`) live on `PATH`; add-on: `wp install oh-my opencode` (`openagent`); WP scopes use `wp update`.
 - `wp setup` repairs the managed `.gitignore` block for regenerated surfaces.
-- Consumer repos use the global `wp` install and keep only `@webpresso/app-config` locally; do not add a consumer-local `@webpresso/agent-kit` dependency.
-- Track repo-owned instruction sources (`AGENTS.md`, `agent-rules/`, `agent-skills/`).
-- Ignore generated/runtime surfaces (`.agent/`, `.agents/`, `.codex/`, `.opencode/`, etc.).
-
+- Keep `@webpresso/app-config` as the only local Webpresso config package.
+- `.agent/rules/` is authoritative policy: read the rule matching your task.
+- Track instruction sources; ignore other generated/runtime surfaces (`.agents/`, `.antigravity/`, `.codex/`, `.gemini/`, `.opencode/`).
 - Keep the generated default `AGENTS.md` under 8 KB.
-- Move handbook prose to docs; keep only durable rules and command contracts here.
 
 Codex routing instruction surface:
 <wp_instruction_surface host="codex" artifact="AGENTS.md" source="wp_routing">
 <host_contract>
-<native_tool_names>wp_audit, wp_audits, wp_bench, wp_ci_act, wp_e2e, wp_fleet_status, wp_format, wp_gain, wp_goal_cancel, wp_goal_handoff, wp_goal_new, wp_goal_run, wp_goal_status, wp_lint, wp_pr_status, wp_pr_upsert, wp_pr_wait, wp_qa, wp_release_readiness, wp_session_batch_execute, wp_session_capture, wp_session_doctor, wp_session_execute, wp_session_execute_file, wp_session_fetch_and_index, wp_session_index, wp_session_purge, wp_session_retrieve, wp_session_restore, wp_session_search, wp_session_snapshot, wp_session_stats, wp_test, wp_typecheck, wp_worker_tail, wp_worktree</native_tool_names>
-<stdout_noop>Codex hook commands with no action write {} on stdout; durable guidance belongs in AGENTS.md.</stdout_noop>
+<native_tool_families>blueprint, quality, pr-workflow, review, session-memory, tool-discovery, worktree, ultragoal</native_tool_families>
+<cli_discovery>Core stays in MCP; CLI ops (qa, e2e, rust-check, bench, ultragoal, conversation, agent, coordinator, release-progress, release-readiness, session, delivery, sandbox, gain) run via wp cmd [--json]. Discover: wp help --json or tool_surface(surface='cli', query='...').</cli_discovery>
+<stdout_noop>No-op hooks write {} on stdout; durable guidance belongs in AGENTS.md.</stdout_noop>
 <lifecycle_notes>
 <note>Codex reads repository instruction files for durable guidance.</note>
 <note>Unsupported managed lifecycle names are documented in the host capability matrix, not emulated here.</note>
@@ -38,23 +36,15 @@ Codex routing instruction surface:
 
 ## Plan
 
-Use blueprints for non-trivial work. Specs live in the platform blueprint store
-(`wp blueprint`) with lifecycle states such as `planned`, `in-progress`, and
-`completed`. Keep tasks, dependencies, verification commands, and acceptance
-criteria current before execution.
+Use blueprints for non-trivial work. Keep specs, tasks, dependencies, checks,
+and acceptance criteria current in the local SQLite blueprint store synced via
+Platform (`blueprint_save`, `blueprint_transition`, `blueprint_sync`,
+or `wp blueprint`). Link PRs with a `Blueprint: <slug>` trailer.
 
-For non-trivial changes, run repo lifecycle tooling before edits. Single
-blueprint: `wp blueprint start <slug>` creates/binds its owner worktree;
-do not pre-create `wp worktree new bp/<slug>`. Never edit on `main`. PRs are
-for review/landing. Non-`*.md` PRs need a changed blueprint unless
-`Blueprint-exempt: <reason>` or Dependabot dependency-only. Full rule:
-`.agent/rules/pre-implementation.md` § Blueprint gate.
+For non-trivial changes, create and start a blueprint before edits. Never edit
+`main`. Non-`*.md` PRs need one unless `Blueprint-exempt: <reason>` or Dependabot-only.
 
-Ultragoal: never use main as controller. Use `wp worktree new
-bp/ultragoal-<slug> --base origin/main`; run `wp blueprint start
-<slug>` there. After merge run `wp worktree merge-cleanup
-<merged-worktree> --base origin/main`; do not claim done while the
-merged worktree remains.
+Use `wp ultragoal` and `wp worktree`; never use a repo-local launcher as the normal command surface.
 
 Catalog-owned surfaces:
 
@@ -63,35 +53,29 @@ Catalog-owned surfaces:
 
 ## Implement
 
+- Command routing is `wp`, then `vp`, then `bun`; use each only when the prior facade has no equivalent.
 - Prefer repo scripts/wrappers over ad-hoc commands.
 - Repo hook/tool denial: switch to the named facade/lifecycle; do not retry raw.
-- Reuse nearby utilities and patterns before adding new abstractions.
-- Apply DRY, SOLID, YAGNI, and KISS.
+- Reuse nearby patterns; apply DRY, SOLID, YAGNI, and KISS.
 - No hardcoded relative paths in executable code or config; derive from an explicit absolute anchor.
+- Prefer the exact native MCP route when one exists; otherwise use the matching
+  `wp` command.
+- Legacy-removal work deletes obsolete implementation, prose, fixtures, and
+  assertions. Update positive authority and expected-output contracts; do not
+  add negative tests or permanent audits for newly added behavior or retired
+  tokens. Prefer net deletion across affected implementation, test, and
+  instruction files.
+
+Hook invariant: global hooks use the canonical contract; skill hooks never enter
+host settings. Bound hot paths; never raise timeouts or hide work asynchronously.
 
 ## Verify
 
-Before claiming completion, run the narrowest checks that prove the change:
-
-- wp MCP tools first when available; otherwise the repo wrapper
-- typecheck
-- lint / format check
-- affected tests
-- repo policy checks such as `verify:paths` / `verify:secrets`
-- docs or blueprint validation when docs/plans changed
-- `wp sync --check` after template/catalog changes
-
-If a gate fails, fix the root cause or record the blocker with evidence.
+Run bounded affected typecheck, lint, format, tests, policy and blueprint checks. Delegate full checks to verified CI; run `wp sync --check` after catalog edits. Fix blockers.
 
 ## Communicate
 
-Explain why the change exists, the tradeoffs, and what was verified.
-Before opening/updating a PR, prefill `.github/PULL_REQUEST_TEMPLATE.md`
-AI/model disclosure (`Execution model(s)`, `Planning/refinement model(s)`,
-`Review/verification model(s)`, `Review artifact/verdict`, `Session id` via
-`wp session-info`) or add `Review-skip: SKIP <specific reason>` /
-`Session-skip: SKIP <reason>`; the PR description contract enforces this.
-Record durable architecture decisions in the repo's ADR/planning surface if one exists.
+Explain rationale, tradeoffs, and verification. Commit, push and open PRs without asking (`land-policy` § Ship finished work); if a merge queue/bot is configured (Mergify, GitHub, Graphite, Aviator, Trunk, Kodiak, bors), enqueue via its label/command rather than direct merge or auto-merge. Prefill model disclosure, `Review artifact/verdict`, and `wp session-info`, or `Review-skip: SKIP <specific reason>` / `Session-skip: SKIP <reason>`.
 
 <!-- <<< managed by webpresso (operating-contract) -->
 
@@ -200,54 +184,22 @@ Enforced checks:
 
 ## Safety boundaries
 
-- Do not commit secrets or credentials.
-- Do not persist secret files (`.env*`, `.dev.vars*`).
-- Use `wp secrets doctor`/`wp secrets run` for secret-scoped commands.
-- Keep secret/path checks on shared audit surfaces when available.
-- Do not commit agent surfaces (`.agent/`, `.agents/`, `.cursor/`, `.codex/`, `.opencode/`).
-- Do not hand-edit generated or derived surfaces; edit the catalog in agent-kit.
-- Do not push directly to `main`; use PRs and keep CI green.
-- Do not bypass hooks or verification gates.
-- Treat publishable tarballs as public disclosure surfaces.
+- Never commit secrets or credentials, or persist secret files (`.env*`, `.dev.vars*`); use `wp secrets doctor`/`wp secrets run` and shared audit surfaces.
+- Never commit agent surfaces or hand-edit generated files; edit the catalog in webpresso/app.
+- Never push to `main` directly, bypass hooks or verification gates, or treat publishable tarballs as non-public; keep CI green.
 - Surface conflicts between this file and deeper repo instructions instead of silently ignoring either.
 
-## Durable planning surface
+## Planning and release
 
-- Blueprint plans, tasks, and evidence live in the platform blueprint store (`wp blueprint`).
-- Keep blueprint-owned PRDs and test specs with the blueprint or in `docs/`.
-- Generated on demand (not created by setup): boundary contracts at `.agent/planning/contracts/`, lifecycle state at `.agent/planning/state/`, session notes at `.agent/planning/notepad.md`, and project memory at `.agent/planning/project-memory.json`.
+- Blueprints: local SQLite store (`~/.webpresso/data/blueprints.sqlite`) synced with Platform (`wp login && wp blueprint sync`); generated planning files live under `.agent/planning/` (contracts, state, notepad, project memory). Update boundary contracts before claiming readiness when ownership, build boundaries, or package consumption changes.
+- Releases: Changesets, `patch` by default; never bump versions or publish locally (`wp run changeset:status`).
+- Packages: no `../` imports, no `.mjs`, `wp` > `vp` > `bun`, `"type": "module"`.
 
-If work changes workspace ownership, build boundaries, or cross-package consumption mode, update the relevant boundary contract before claiming the plan is ready.
-
-## Releases
-
-Packages use **Changesets**. Release-visible changes need `.changeset/*.md`; non-release needs `Changeset-exempt: <reason>`. Default patch. Never minor/major without explicit user request; ask if warranted. Never tag or bump versions.
-
-Flow: changeset → commit → merge; Version PR uses `release.yml` only. Never local publish; `npm view` is registry evidence.
-
-```bash
-wp run changeset:status
-```
-
-Protocol: `.agent/rules/changeset-release.md`
-
-## Package conventions
-
-- No `../` parent-relative imports — use workspace deps + subpath exports.
-- No `.mjs` source files — write `.ts`.
-- Use `vp` as the command facade; no `npm install`/`npx` setup guidance.
-- All packages: `"type": "module"`, public npm `publishConfig`.
-- Publishing: `release.yml`/OIDC only; no local publish or token fallbacks.
-
-Full details: `.agent/rules/package-conventions.md`
+Full planning, release, package, and safety detail: `.agent/rules/planning-and-release.md`
 
 ## Repository map
 
-- `@edge-matte/client` — `apps/client`
-- `@edge-matte/e2e` — `apps/e2e`
-- `@edge-matte/infra` — `infra`
-- `@edge-matte/worker` — `apps/workers`
-- `edge-matte` — `.`
+Authoritative in `package.json#workspaces` and each `package.json#name` (or the generated `monorepo-navigation` skill).
 
 ## Tech stack
 

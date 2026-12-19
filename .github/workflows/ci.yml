@@ -26,6 +26,9 @@ permissions:
 
 jobs:
   wp-check:
+    permissions:
+      contents: read
+      id-token: write
     name: wp-check
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -65,6 +68,9 @@ jobs:
       - run: wp audit docs-frontmatter
 
   e2e:
+    permissions:
+      contents: read
+      id-token: write
     # Hermetic end-to-end suite — no secrets, no external network. The local
     # wrangler dev server runs with E2E_MOCK_PIPELINE:1 (deterministic mock
     # provider/transformer), so the full upload -> host -> delete journey,
