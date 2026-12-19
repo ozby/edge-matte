@@ -23,6 +23,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+      id-token: write
     outputs:
       has_version_diff: ${{ steps.version-diff.outputs.has_version_diff }}
     steps:

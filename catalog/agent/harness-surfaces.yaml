@@ -2,7 +2,7 @@ version: 1
 surfaces:
   - id: codex-hooks
     title: Retired repo-local Codex hook surface
-    owner: agent-kit
+    owner: webpresso
     kind: hook
     lifecycle: locked
     paths:
@@ -14,7 +14,7 @@ surfaces:
       - AGENTS.md
   - id: claude-hooks
     title: Retired repo-local Claude hook surface
-    owner: agent-kit
+    owner: webpresso
     kind: hook
     lifecycle: locked
     paths:
@@ -26,7 +26,7 @@ surfaces:
       - AGENTS.md
   - id: generated-agent-surfaces
     title: Generated agent instructions and skills
-    owner: agent-kit
+    owner: webpresso
     kind: generated-surface
     lifecycle: locked
     paths:
@@ -42,7 +42,7 @@ surfaces:
       - AGENTS.md
   - id: secret-gate
     title: Secret-provider quarantine and no-dev-vars enforcement
-    owner: agent-kit
+    owner: webpresso
     kind: secret-gate
     lifecycle: locked
     paths:
@@ -61,7 +61,7 @@ surfaces:
       - test/thin-consumer-contract.test.ts
   - id: permission-policy
     title: Retired repo-local permission policy surface
-    owner: agent-kit
+    owner: webpresso
     kind: policy
     lifecycle: locked
     paths:
@@ -86,7 +86,7 @@ surfaces:
       - AGENTS.md
   - id: harness-regression-gate
     title: Reference consumer regression gate
-    owner: agent-kit
+    owner: webpresso
     kind: regression-gate
     lifecycle: governed
     paths:
@@ -103,7 +103,7 @@ surfaces:
       - test/harness-gate-suites.test.ts
   - id: agent-overlays
     title: Evidence-backed agent overlays
-    owner: agent-kit
+    owner: webpresso
     kind: overlay
     lifecycle: experimental
     paths:
