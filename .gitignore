@@ -3,7 +3,6 @@
 
 # Agent/runtime state regenerated locally
 .agent/
-.agents/
 .cursor/
 
 # Dependencies and builds

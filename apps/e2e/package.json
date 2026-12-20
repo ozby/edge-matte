@@ -23,7 +23,7 @@
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",
-    "tsx": "^4.22.4",
+    "tsx": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

@@ -34,7 +34,8 @@
       "@stryker-mutator/core": "^10.1.1",
       "@stryker-mutator/typescript-checker": "^10.1.1",
       "@stryker-mutator/vitest-runner": "^10.1.1",
-      "typescript": "^7.0.2",
+      "tsx": "^4.22.4",
+      "typescript": "7.0.2",
       "vitest": "^5.1.2"
     }
   },
@@ -47,7 +48,7 @@
     "build": "vp run --filter @edge-matte/client build && vp run --filter @edge-matte/worker build",
     "catalog:check": "wp audit catalog-drift",
     "check": "vp check",
-    "check-types": "vp run --filter @edge-matte/client check-types && vp run --filter @edge-matte/e2e check-types && vp run --filter @edge-matte/worker check-types && vp run --filter @edge-matte/infra check-types && vp exec tsc -p tsconfig.json --noEmit",
+    "check-types": "wp typecheck",
     "typecheck": "vp run check-types",
     "format": "vp fmt",
     "format:check": "vp fmt --check",
@@ -87,7 +88,7 @@
     "@webpresso/app-config": "catalog:",
     "husky": "^9.0.0",
     "secretlint": "^9.3.0",
-    "tsx": "^4.22.4",
+    "tsx": "catalog:",
     "typescript": "catalog:",
     "vite-plus": "^1.8.0",
     "vitest": "catalog:"
@@ -127,7 +128,7 @@
   "packageExtensions": {
     "@stryker-mutator/core@*": {
       "dependencies": {
-        "typescript": "npm:@typescript/typescript6@^6.0.2"
+        "typescript": "6.0.3"
       }
     }
   },

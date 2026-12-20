@@ -109,21 +109,6 @@ void test("preview deploy workflow exists for main and PR preview lanes", () => 
   );
 });
 
-void test("release workflow skips no-op private changesets before invoking shared release", () => {
-  const workflow = readWorkflow(root, ".github/workflows/release.yml");
-  assert.equal(workflow.exists, true, ".github/workflows/release.yml must exist");
-  assert.match(workflow.contents, /release-preflight:/u);
-  assert.match(workflow.contents, /Detect versionable release diff/u);
-  assert.match(workflow.contents, /oven-sh\/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6/u);
-  assert.match(workflow.contents, /vp run version/u);
-  assert.match(workflow.contents, /has_version_diff=false/u);
-  assert.match(workflow.contents, /needs\.release-preflight\.outputs\.has_version_diff == 'true'/u);
-  assert.match(
-    workflow.contents,
-    /Skipping shared release workflow because vp run version produced no commitable diff\./u,
-  );
-});
-
 void test("preview deploy workflow deploys main and PR previews with PR cleanup", () => {
   const workflow = readWorkflow(root, PREVIEW_DEPLOY_WORKFLOW);
   assert.equal(workflow.exists, true, `${PREVIEW_DEPLOY_WORKFLOW} must exist`);
@@ -148,9 +133,9 @@ void test("production deploy workflow serializes deploys and runs smoke verifica
 
   const missing = findMissingExpectations(workflow.contents, PRODUCTION_DEPLOY_REQUIREMENTS);
   assert.equal(missing.length, 0, formatMissingExpectations(missing, PRODUCTION_DEPLOY_WORKFLOW));
-  assert.doesNotMatch(
+  assert.match(
     workflow.contents,
-    /branches:\s*\[[^\]]*main/u,
+    /deploy:\s+needs: gate\s+if: \$\{\{ needs\.gate\.outputs\.should_deploy == 'true' \}\}/u,
     `${PRODUCTION_DEPLOY_WORKFLOW} must not deploy production on ordinary main pushes`,
   );
   assert.match(

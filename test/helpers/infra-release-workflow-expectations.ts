@@ -10,7 +10,7 @@ export const PRODUCTION_DOMAIN = "edge-matte.ozby.dev";
 
 export const PR_CI_WORKFLOW = ".github/workflows/ci.yml";
 
-export const PRODUCTION_DEPLOY_WORKFLOW = ".github/workflows/deploy-production.yml";
+export const PRODUCTION_DEPLOY_WORKFLOW = ".github/workflows/release.yml";
 export const PREVIEW_DEPLOY_WORKFLOW = ".github/workflows/deploy-preview.yml";
 export const WAIT_FOR_HTTP_SCRIPT = "infra/src/deploy/wait-for-http.sh";
 export const DEPLOY_PRODUCTION_SCRIPT = "infra/src/deploy/deploy-production.ts";
@@ -52,9 +52,11 @@ export const PREVIEW_DEPLOY_REQUIREMENTS: WorkflowExpectation[] = [
 
 /** Production deploy must serialize releases and verify smoke (IR-1 / blueprint tasks 6–7). */
 export const PRODUCTION_DEPLOY_REQUIREMENTS: WorkflowExpectation[] = [
-  { label: "manual release dispatch", pattern: /workflow_dispatch:/u },
-  { label: "manual release version input", pattern: /release_version/u },
-  { label: "deploy concurrency", pattern: /concurrency:/u },
+  { label: "main release trigger", pattern: /push:\s+branches:\s*\[main\]/u },
+  {
+    label: "serialized production releases",
+    pattern: /concurrency:\s+group: edge-matte-production-deploy\s+cancel-in-progress: false/u,
+  },
   {
     label: "frozen install",
     pattern: /vp install --frozen-lockfile/u,

@@ -27,10 +27,7 @@ void test("root package.json keeps vp for recursive build and wp for quality lan
   );
   for (const [script, expected] of [
     ["lint", "wp lint"],
-    [
-      "check-types",
-      "vp run --filter @edge-matte/client check-types && vp run --filter @edge-matte/e2e check-types && vp run --filter @edge-matte/worker check-types && vp run --filter @edge-matte/infra check-types && vp exec tsc -p tsconfig.json --noEmit",
-    ],
+    ["check-types", "wp typecheck"],
     [
       "test",
       'vp run --filter @edge-matte/client test && vp run --filter @edge-matte/e2e test && vp run --filter @edge-matte/worker test && vp run --filter @edge-matte/infra test && node --test "test/**/*.test.ts"',
