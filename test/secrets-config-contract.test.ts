@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { findRepoRoot } from "#scripts/lib/find-repo-root.ts";
 
 const root = findRepoRoot(import.meta.dirname);
@@ -17,7 +17,7 @@ function object(value: unknown): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
-void test("secrets metadata uses the exact schema-v1 Doppler authority contract", () => {
+test("secrets metadata uses the exact schema-v1 Doppler authority contract", () => {
   const config = readJson(".webpresso/secrets.config.json");
 
   assert.equal(config["schemaVersion"], 1);
@@ -35,7 +35,7 @@ void test("secrets metadata uses the exact schema-v1 Doppler authority contract"
   });
 });
 
-void test("root consumer setup keeps app-config local and wp global", () => {
+test("root consumer setup keeps app-config local and wp global", () => {
   const pkg = readJson("package.json");
   const declaredDependencies: Record<string, unknown> = {
     ...object(pkg["dependencies"] ?? {}),

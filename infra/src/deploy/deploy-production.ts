@@ -10,6 +10,7 @@
  * metadata for a versioned production release.
  */
 import { spawnSync } from "node:child_process";
+import { join } from "node:path";
 
 const PRODUCTION_URL = "https://edge-matte.ozby.dev";
 import { buildChildEnv, findRepoRoot } from "./deploy-runner.ts";
@@ -22,6 +23,7 @@ const skipSmoke = args.includes("--skip-smoke");
 function run(command: string, commandArgs: string[], env: NodeJS.ProcessEnv = process.env) {
   const result = spawnSync(command, commandArgs, {
     stdio: "inherit",
+    cwd: repoRoot,
     env: buildChildEnv(repoRoot, env),
     shell: false,
   });
@@ -37,11 +39,11 @@ function run(command: string, commandArgs: string[], env: NodeJS.ProcessEnv = pr
 
 if (!skipBuild) {
   console.log("\n▶ Building workspace…\n");
-  run("pnpm", ["run", "build"]);
+  run("bun", ["run", "build"]);
 }
 
 console.log("\n▶ Verifying shared deploy contract…\n");
-run("pnpm", ["run", "verify:deploy-contract"]);
+run("bun", ["run", "verify:deploy-contract"]);
 
 if (!process.env.CLOUDFLARE_API_TOKEN) {
   throw new Error(
@@ -50,10 +52,10 @@ if (!process.env.CLOUDFLARE_API_TOKEN) {
 }
 
 console.log("\n▶ Deploying Worker to production via the shared Webpresso secret surface…\n");
-run("pnpm", [
-  "--filter",
-  "@edge-matte/worker",
-  "exec",
+run("bun", [
+  "run",
+  "--cwd",
+  join(repoRoot, "apps", "workers"),
   "wrangler",
   "deploy",
   "--env",
@@ -69,17 +71,13 @@ console.log("\n▶ Post-deploy smoke…\n");
 run("bash", ["infra/src/deploy/wait-for-http.sh", `${PRODUCTION_URL}/health`, "24", "5"]);
 run("bash", ["infra/src/deploy/wait-for-http.sh", `${PRODUCTION_URL}/`, "12", "5"]);
 
-console.log("\n▶ production-smoke e2e…\n");
-run("pnpm", ["--dir", "apps/e2e", "run", "e2e:run", "--", "--suite", "production-smoke"], {
-  ...process.env,
-  E2E_RUN_PRODUCTION: "1",
-});
-
-console.log("\n▶ production-journey e2e…\n");
-run("pnpm", ["--dir", "apps/e2e", "run", "e2e:run", "--", "--suite", "production-journey"], {
-  ...process.env,
-  E2E_RUN_PRODUCTION: "1",
-});
+for (const suite of ["production-smoke", "production-journey"]) {
+  console.log(`\n▶ ${suite} e2e…\n`);
+  run("bun", ["run", "--cwd", join(repoRoot, "apps", "e2e"), "e2e:run", "--suite", suite], {
+    ...process.env,
+    E2E_RUN_PRODUCTION: "1",
+  });
+}
 
 console.log(
   `\n✅ Production deploy healthy at ${PRODUCTION_URL} (/health, /, production-smoke, production-journey)\n`,

@@ -15,10 +15,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  # Opt the workflow's JavaScript actions into Node.js 24 ahead of the
-  # 2026-06-02 GitHub default switch (replaces the deprecation warning
-  # surfaced by actions/checkout@v4, actions/setup-node@v4, and
-  # pnpm/action-setup@v4 internally running on Node 20).
+  # Run JavaScript actions on Node.js 24.
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
 
 permissions:
@@ -44,15 +41,18 @@ jobs:
           node-version: "24.16.0"
           cache: true
           run-install: false
-      - uses: webpresso/github-actions/.github/actions/setup-wp@2de1dae83d418c14741b430ae37523629032ce1d
+      - uses: webpresso/github-actions/.github/actions/setup-wp@2a50e99fa1e28b78ac8186a6ec8b5f6c58ddf56b
         with:
-          version: "0.0.27"
+          version: "0.0.32"
           auth: none
           package-root: true
       - name: Check workflow action pins
         run: node scripts/check-workflow-action-pins.ts
-      - run: vp install --frozen-lockfile
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: "1.4.4"
+      - run: vp install --frozen-lockfile
+      - run: bun audit --audit-level=low
       - run: vp run verify:secrets
       - run: wp audit absolute-path-policy --root .
       - run: wp audit no-first-party-mjs --root .
@@ -94,11 +94,14 @@ jobs:
           node-version: "24.16.0"
           cache: true
           run-install: false
-      - uses: webpresso/github-actions/.github/actions/setup-wp@2de1dae83d418c14741b430ae37523629032ce1d
+      - uses: webpresso/github-actions/.github/actions/setup-wp@2a50e99fa1e28b78ac8186a6ec8b5f6c58ddf56b
         with:
-          version: "0.0.27"
+          version: "0.0.32"
           auth: none
           package-root: true
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: "1.4.4"
       - run: vp install --frozen-lockfile
       - name: Resolve Playwright version
         id: pw

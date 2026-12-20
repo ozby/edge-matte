@@ -48,7 +48,7 @@ export async function ensureClientDist(): Promise<void> {
   }
 
   try {
-    const build = spawnSync("pnpm", ["--filter", "@edge-matte/client", "run", "build"], {
+    const build = spawnSync("bun", ["run", "--filter", "@edge-matte/client", "build"], {
       cwd: repoRoot,
       stdio: "inherit",
       env: process.env,

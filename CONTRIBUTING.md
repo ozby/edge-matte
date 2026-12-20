@@ -7,7 +7,7 @@ the commit/PR conventions this repo expects.
 ## Prerequisites
 
 - Node `>=24`
-- `pnpm@11.1.1` (managed via the `packageManager` field)
+- `bun@1.4.4` (pinned in `packageManager`)
 - `vp` (`vite-plus`) and global `wp` (Webpresso CLI)
 
 `vp install --frozen-lockfile` installs pinned workspace dependencies; `wp setup`
@@ -101,7 +101,7 @@ fix(ci): route edge-matte act e2e through wp secrets run
 Short rationale describing the decision and why.
 
 Verified:
-- node --test test/thin-consumer-contract.test.ts
+- wp test --files test/thin-consumer-contract.test.ts
 - wp audit docs-frontmatter
 - git diff --check on the staged files
 

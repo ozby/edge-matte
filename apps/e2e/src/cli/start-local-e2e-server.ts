@@ -17,11 +17,9 @@ await ensureClientDist();
 await writeFile(portFile, `${baseUrl}\n`, "utf8");
 
 const child = spawn(
-  "pnpm",
+  "bun",
   [
-    "--filter",
-    "@edge-matte/worker",
-    "exec",
+    "run",
     "wrangler",
     "dev",
     "--local",
@@ -39,7 +37,7 @@ const child = spawn(
   {
     stdio: "inherit",
     env: process.env,
-    cwd: repoRoot,
+    cwd: join(repoRoot, "apps", "workers"),
   },
 );
 

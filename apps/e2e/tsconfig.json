@@ -1,6 +1,15 @@
 {
-  "extends": "../../tsconfig.json",
+  "extends": "@webpresso/app-config/tsconfig/base.json",
   "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "erasableSyntaxOnly": true,
+    "noImplicitAny": false,
+    "noUncheckedIndexedAccess": false,
+    "declaration": false,
+    "declarationMap": false,
+    "sourceMap": false,
     "noEmit": true,
     "lib": ["ESNext", "DOM"],
     "paths": {
@@ -14,8 +23,6 @@
     }
   },
   "include": [
-    "../workers/worker-configuration.d.ts",
-    "../../node_modules/@cloudflare/workers-types/index.d.ts",
     "src/e2e-suite-manifest.ts",
     "src/e2e-suite-manifest.test.ts",
     "src/webpresso-host-adapter.ts",

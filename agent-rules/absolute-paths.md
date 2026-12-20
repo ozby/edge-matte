@@ -1,6 +1,10 @@
 ---
+type: rule
+slug: absolute-paths
 title: Absolute repo paths for shared surfaces
-scope: repo
+applies_to: [agents]
+created: "2026-05-27"
+last_reviewed: "2026-12-20"
 ---
 
 # Absolute filesystem paths only

@@ -1,11 +1,11 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { findRepoRoot } from "#scripts/lib/find-repo-root.ts";
 
 const REPO_ROOT = findRepoRoot(import.meta.dirname);
 
-void test("absolute path policy audit passes on the repo", () => {
+test("absolute path policy audit passes on the repo", () => {
   const output = execFileSync("wp", ["audit", "absolute-path-policy", "--root", "."], {
     cwd: REPO_ROOT,
     encoding: "utf8",

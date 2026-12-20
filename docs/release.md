@@ -304,7 +304,7 @@ Implemented in [`.github/workflows/deploy-preview.yml`](../.github/workflows/dep
 
 ### Production release deploy
 
-Implemented in [`.github/workflows/release.yml`](../.github/workflows/release.yml) with a manual fallback in [`.github/workflows/deploy-production.yml`](../.github/workflows/deploy-production.yml):
+On pushes to `main`, [`.github/workflows/release.yml`](../.github/workflows/release.yml) deploys only when the shared Changesets workflow returns `should_deploy=true` and a release version:
 
 1. Feature branches merge a `.changeset/*.md` file to `main`; the shared Changesets release harness opens or updates the **Version Packages** PR automatically.
 2. When the Version Packages PR merges, CI runs `wp run version` and `wp run release:publish`, then forwards the resolved `release_version` into the shared production deploy harness.

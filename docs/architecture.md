@@ -281,7 +281,7 @@ flowchart TD
     CONTRACT --> PRGATE[CI e2e job — gates every PR, hermetic mock mode]
     SMOKE --> PRGATE
     UPLOAD --> PRGATE
-    PROD --> POSTDEPLOY[deploy-production.yml — release post-deploy]
+    PROD --> POSTDEPLOY[release.yml — production smoke and journey checks]
     PRODJOURNEY --> POSTDEPLOY
 
     WP --> DOCS[docs + blueprint lifecycle audits]

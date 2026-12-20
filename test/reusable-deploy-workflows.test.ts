@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import test from "node:test";
+import { test } from "vitest";
 
 const repoRoot = process.cwd();
 function readRepoFile(path: string): string {
   return readFileSync(join(repoRoot, path), "utf8");
 }
 
-void test("preview workflow delegates to the shared reusable preview shell while preserving lane resolution and destroy behavior", () => {
+test("preview workflow delegates to the shared reusable preview shell while preserving lane resolution and destroy behavior", () => {
   const workflow = readRepoFile(".github/workflows/deploy-preview.yml");
 
   assert.match(
@@ -30,7 +30,7 @@ void test("preview workflow delegates to the shared reusable preview shell while
   );
 });
 
-void test("package scripts and changeset config expose the shared release surface", () => {
+test("package scripts and changeset config expose the shared release surface", () => {
   const pkg = JSON.parse(readRepoFile("package.json")) as {
     version: string;
     scripts: Record<string, string>;
@@ -50,20 +50,8 @@ void test("package scripts and changeset config expose the shared release surfac
   assert.match(readRepoFile("CHANGELOG.md"), /^#\s+edge-matte/u);
 });
 
-void test("production workflow stays manual-only while release.yml delegates Changesets and deploy finalization through the shared reusable shells", () => {
-  const workflow = readRepoFile(".github/workflows/deploy-production.yml");
+test("release.yml forwards the shared Changesets decision and version to production", () => {
   const releaseWorkflow = readRepoFile(".github/workflows/release.yml");
-
-  assert.match(
-    workflow,
-    new RegExp(
-      String.raw`uses: webpresso/github-actions/.github/workflows/cloudflare-production.yml@[0-9a-f]{40}`,
-      "u",
-    ),
-  );
-  assert.doesNotMatch(workflow, /tags:\s*\["v\*"\]/u);
-  assert.match(workflow, /workflow_dispatch:/u);
-  assert.match(workflow, /release_version:/u);
 
   assert.match(
     releaseWorkflow,
@@ -81,12 +69,14 @@ void test("production workflow stays manual-only while release.yml delegates Cha
       "u",
     ),
   );
-  // GitHub Actions cannot pass reusable-workflow outputs directly into a second
-  // reusable-workflow call's `with:` / `if:`. The `gate` job bridges the two.
-  assert.match(releaseWorkflow, /\bgate:/u);
+  assert.match(releaseWorkflow, /\bgate:\s+needs: release\s/u);
   assert.match(
     releaseWorkflow,
-    /SHOULD_DEPLOY: \$\{\{ needs\.release\.outputs\.should_deploy \}\}/u,
+    /should_deploy: \$\{\{ needs\.release\.outputs\.should_deploy \}\}/u,
+  );
+  assert.match(
+    releaseWorkflow,
+    /release_version: \$\{\{ needs\.release\.outputs\.release_version \}\}/u,
   );
   assert.match(
     releaseWorkflow,
@@ -94,27 +84,21 @@ void test("production workflow stays manual-only while release.yml delegates Cha
   );
   assert.match(
     releaseWorkflow,
-    /permissions:/u,
-    "release.yml must declare top-level permissions so the changesets reusable workflow receives contents:write and pull-requests:write (repo default is read-only)",
-  );
-  assert.match(releaseWorkflow, /contents:\s*write/u);
-  assert.match(releaseWorkflow, /pull-requests:\s*write/u);
-  assert.match(
-    releaseWorkflow,
-    /packages:\s*write/u,
-    "release.yml must grant packages:write so the shared changesets release workflow can publish packages and the downstream deploy call inherits a sufficient caller permission ceiling",
+    /release:\s+permissions:\s+contents: write\s+pull-requests: write\s+packages: write/u,
+    "the release job grants the shared Changesets workflow permission to publish",
   );
 });
 
-void test("CI workflow exposes wp-check as the branch-protection-facing quality gate", () => {
+test("CI workflow exposes wp-check as the branch-protection-facing quality gate", () => {
   const workflow = readRepoFile(".github/workflows/ci.yml");
 
   assert.match(workflow, /\n  wp-check:\n/u);
   assert.match(workflow, /name:\s*wp-check/u);
+  assert.match(workflow, /vp install --frozen-lockfile\n +- run: bun audit --audit-level=low\n/u);
   assert.doesNotMatch(workflow, /\n  check:\n/u);
 });
 
-void test("mutation lane uses the supported repo-owned mutation script and runs on a schedule, not every push", () => {
+test("mutation lane uses the supported repo-owned mutation script and runs on a schedule, not every push", () => {
   const ciWorkflow = readRepoFile(".github/workflows/ci.yml");
   const mutationWorkflow = readRepoFile(".github/workflows/mutation.yml");
 
@@ -125,7 +109,7 @@ void test("mutation lane uses the supported repo-owned mutation script and runs 
   assert.match(mutationWorkflow, /workflow_dispatch:/u);
 });
 
-void test("version automation skips heavy preview, browser, and security lanes", () => {
+test("version automation skips heavy preview, browser, and security lanes", () => {
   const ciWorkflow = readRepoFile(".github/workflows/ci.yml");
   const previewWorkflow = readRepoFile(".github/workflows/deploy-preview.yml");
   const securityWorkflow = readRepoFile(".github/workflows/security-scan.yml");

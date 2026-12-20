@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import test from "node:test";
+import { test } from "vitest";
 import { findRepoRoot } from "#scripts/lib/find-repo-root.ts";
 
 const repoRoot = findRepoRoot(import.meta.dirname);
@@ -29,11 +29,11 @@ function read(relativePath: string): string {
   return readFileSync(resolve(repoRoot, relativePath), "utf8");
 }
 
-void test("repo removes the local architecture-drift wrapper script", () => {
+test("repo removes the local architecture-drift wrapper script", () => {
   assert.equal(existsSync(resolve(repoRoot, "scripts/check_architecture_drift.py")), false);
 });
 
-void test("repo surfaces call wp audit architecture-drift directly", () => {
+test("repo surfaces call wp audit architecture-drift directly", () => {
   const files = ["README.md", "docs/release.md", ".github/workflows/ci.yml"];
 
   for (const file of files) {
@@ -51,7 +51,7 @@ void test("repo surfaces call wp audit architecture-drift directly", () => {
   }
 });
 
-void test("architecture contract and active docs stay aligned with live runtime and test surfaces", () => {
+test("architecture contract and active docs stay aligned with live runtime and test surfaces", () => {
   const contractRaw = read("docs/architecture.contract.json");
   const contract = JSON.parse(contractRaw) as {
     rules?: Array<{ id: string; mustContain: string[] }>;
@@ -132,7 +132,7 @@ void test("architecture contract and active docs stay aligned with live runtime 
   assert.deepEqual(findForbiddenDocMatches(smokeTestSource), []);
 });
 
-void test("findForbiddenDocMatches flags planted framing and retired drift phrases", () => {
+test("findForbiddenDocMatches flags planted framing and retired drift phrases", () => {
   const planted = "Retired reviewer-visible company-neutral copy using /internal/segment-tmp.";
   const matches = findForbiddenDocMatches(planted);
   assert.ok(matches.length >= 3);

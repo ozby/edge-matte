@@ -83,7 +83,7 @@ Repo-level infra contract tests (no Cloudflare credentials required):
 
 ```bash
 cd ..
-node --test test/infra/pulumi-ownership.test.ts
+wp test --files test/infra/pulumi-ownership.test.ts
 ```
 
 ## Ownership
