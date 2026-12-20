@@ -36,7 +36,7 @@ jobs:
           node-version: "24.16.0"
           cache: true
           run-install: false
-      - uses: webpresso/github-actions/.github/actions/setup-wp@30366624733edb404e3ad364f70723a0dcc27af2
+      - uses: webpresso/github-actions/.github/actions/setup-wp@2a50e99fa1e28b78ac8186a6ec8b5f6c58ddf56b
         with:
           version: "0.0.27"
           auth: none
@@ -72,7 +72,7 @@ jobs:
       packages: write
       id-token: write
       checks: read
-    uses: webpresso/github-actions/.github/workflows/changesets-release.yml@2de1dae83d418c14741b430ae37523629032ce1d
+    uses: webpresso/github-actions/.github/workflows/changesets-release.yml@2a50e99fa1e28b78ac8186a6ec8b5f6c58ddf56b
     with:
       wp_version: "0.0.27"
       wp_auth: none
@@ -126,7 +126,7 @@ jobs:
       packages: read
       id-token: write
       checks: read
-    uses: webpresso/github-actions/.github/workflows/cloudflare-production.yml@2de1dae83d418c14741b430ae37523629032ce1d
+    uses: webpresso/github-actions/.github/workflows/cloudflare-production.yml@2a50e99fa1e28b78ac8186a6ec8b5f6c58ddf56b
     with:
       wp_version: "0.0.27"
       wp_auth: none

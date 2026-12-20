@@ -7,7 +7,7 @@ the commit/PR conventions this repo expects.
 ## Prerequisites
 
 - Node `>=24`
-- `pnpm@11.1.1` (managed via the `packageManager` field)
+- `bun@1.4.4` (pinned in `packageManager`)
 - `vp` (`vite-plus`) and global `wp` (Webpresso CLI)
 
 `vp install --frozen-lockfile` installs pinned workspace dependencies; `wp setup`

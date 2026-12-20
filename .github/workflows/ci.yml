@@ -15,10 +15,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  # Opt the workflow's JavaScript actions into Node.js 24 ahead of the
-  # 2026-06-02 GitHub default switch (replaces the deprecation warning
-  # surfaced by actions/checkout@v4, actions/setup-node@v4, and
-  # pnpm/action-setup@v4 internally running on Node 20).
+  # Run JavaScript actions on Node.js 24.
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
 
 permissions:
@@ -44,7 +41,7 @@ jobs:
           node-version: "24.16.0"
           cache: true
           run-install: false
-      - uses: webpresso/github-actions/.github/actions/setup-wp@30366624733edb404e3ad364f70723a0dcc27af2
+      - uses: webpresso/github-actions/.github/actions/setup-wp@2a50e99fa1e28b78ac8186a6ec8b5f6c58ddf56b
         with:
           version: "0.0.27"
           auth: none
@@ -96,7 +93,7 @@ jobs:
           node-version: "24.16.0"
           cache: true
           run-install: false
-      - uses: webpresso/github-actions/.github/actions/setup-wp@30366624733edb404e3ad364f70723a0dcc27af2
+      - uses: webpresso/github-actions/.github/actions/setup-wp@2a50e99fa1e28b78ac8186a6ec8b5f6c58ddf56b
         with:
           version: "0.0.27"
           auth: none
