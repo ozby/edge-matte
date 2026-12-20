@@ -45,10 +45,11 @@
     "#infra-deploy/*": "./infra/src/deploy/*.ts"
   },
   "scripts": {
-    "build": "vp run --filter @edge-matte/client build && vp run --filter @edge-matte/worker build",
+    "build": "vp run --filter @edge-matte/worker build",
+    "build:review": "vp run --filter @edge-matte/client build",
     "catalog:check": "wp audit catalog-drift",
     "check": "vp check",
-    "check-types": "wp typecheck",
+    "check-types": "wp typecheck --package edge-matte --package @edge-matte/client --package @edge-matte/e2e --package @edge-matte/worker --package @edge-matte/infra",
     "typecheck": "vp run check-types",
     "format": "vp fmt",
     "format:check": "vp fmt --check",

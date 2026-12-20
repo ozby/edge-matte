@@ -21,13 +21,17 @@ function readText(relativePath: string): string {
 
 void test("root package.json keeps vp for recursive build and wp for quality lanes", () => {
   const pkg = readJson("package.json");
+  assert.equal(pkg.scripts.build, "vp run --filter @edge-matte/worker build");
   assert.equal(
-    pkg.scripts.build,
-    "vp run --filter @edge-matte/client build && vp run --filter @edge-matte/worker build",
+    readJson("apps/workers/package.json").scripts.prebuild,
+    "vp run --filter @edge-matte/client build",
   );
   for (const [script, expected] of [
     ["lint", "wp lint"],
-    ["check-types", "wp typecheck"],
+    [
+      "check-types",
+      "wp typecheck --package edge-matte --package @edge-matte/client --package @edge-matte/e2e --package @edge-matte/worker --package @edge-matte/infra",
+    ],
     [
       "test",
       'vp run --filter @edge-matte/client test && vp run --filter @edge-matte/e2e test && vp run --filter @edge-matte/worker test && vp run --filter @edge-matte/infra test && node --test "test/**/*.test.ts"',
@@ -44,7 +48,6 @@ void test("required workspace config files exist", () => {
     "bun.lock",
     "tsconfig.json",
     "apps/workers/wrangler.toml",
-    "webpresso.config.ts",
     "webpresso.config.ts",
     "apps/workers/package.json",
     "apps/client/package.json",

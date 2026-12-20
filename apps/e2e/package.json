@@ -23,6 +23,7 @@
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",
+    "@webpresso/app-config": "catalog:",
     "tsx": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

@@ -2,7 +2,7 @@
 type: rule
 slug: absolute-paths
 title: Absolute repo paths for shared surfaces
-applies_to: ["**/*"]
+applies_to: [agents]
 created: "2026-05-27"
 last_reviewed: "2026-12-20"
 ---
