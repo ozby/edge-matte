@@ -37,5 +37,8 @@ jobs:
           version: "0.0.27"
           auth: none
           package-root: true
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: "1.4.4"
       - run: vp install --frozen-lockfile
       - run: wp test --mutation

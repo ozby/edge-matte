@@ -123,7 +123,7 @@ export const LOCAL_DEPLOY_REQUIREMENTS: WorkflowExpectation[] = [
   },
   {
     label: "deploy contract verify",
-    pattern: /run\("pnpm",\s*\["run",\s*"verify:deploy-contract"\]\)/u,
+    pattern: /run\("bun",\s*\["run",\s*"verify:deploy-contract"\]\)/u,
   },
   {
     label: "post-deploy smoke probes",

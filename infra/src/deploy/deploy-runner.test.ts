@@ -8,8 +8,11 @@ import { buildChildEnv, findRepoRoot } from "./deploy-runner.ts";
 
 function createRepoFixture(): string {
   const root = mkdtempSync(join(tmpdir(), "edge-matte-deploy-runner-"));
-  writeFileSync(join(root, "package.json"), '{"name":"fixture","private":true}\n');
-  writeFileSync(join(root, "pnpm-workspace.yaml"), 'packages:\n  - "apps/*"\n  - "infra"\n');
+  writeFileSync(
+    join(root, "package.json"),
+    '{"name":"fixture","private":true,"workspaces":["apps/*","infra"]}\n',
+  );
+  writeFileSync(join(root, "bun.lock"), "{}\n");
   writeFileSync(join(root, "AGENTS.md"), "# fixture\n");
   mkdirSync(join(root, "infra", "src", "deploy"), { recursive: true });
   return root;

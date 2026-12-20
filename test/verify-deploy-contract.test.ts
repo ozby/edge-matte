@@ -20,8 +20,11 @@ interface ReleaseMetadata {
 function writeBaseRepo(dir: string, wranglerToml: string) {
   mkdirSync(join(dir, "infra"), { recursive: true });
   mkdirSync(join(dir, "apps", "workers"), { recursive: true });
-  writeFileSync(join(dir, "package.json"), '{"name":"fixture","private":true}\n');
-  writeFileSync(join(dir, "pnpm-workspace.yaml"), 'packages:\n  - "apps/*"\n  - "infra"\n');
+  writeFileSync(
+    join(dir, "package.json"),
+    '{"name":"fixture","private":true,"workspaces":["apps/*","infra"]}\n',
+  );
+  writeFileSync(join(dir, "bun.lock"), "{}\n");
   writeFileSync(join(dir, "AGENTS.md"), "# fixture\n");
   writeReleaseMetadata(dir, {
     releaseKind: "version_pr",

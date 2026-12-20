@@ -43,7 +43,8 @@ void test("root package.json keeps vp for recursive build and wp for quality lan
 
 void test("required workspace config files exist", () => {
   for (const file of [
-    "pnpm-workspace.yaml",
+    "bunfig.toml",
+    "bun.lock",
     "tsconfig.json",
     "apps/workers/wrangler.toml",
     "webpresso.config.ts",

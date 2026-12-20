@@ -51,8 +51,10 @@ jobs:
           package-root: true
       - name: Check workflow action pins
         run: node scripts/check-workflow-action-pins.ts
-      - run: vp install --frozen-lockfile
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: "1.4.4"
+      - run: vp install --frozen-lockfile
       - run: vp run verify:secrets
       - run: wp audit absolute-path-policy --root .
       - run: wp audit no-first-party-mjs --root .
@@ -99,6 +101,9 @@ jobs:
           version: "0.0.27"
           auth: none
           package-root: true
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: "1.4.4"
       - run: vp install --frozen-lockfile
       - name: Resolve Playwright version
         id: pw

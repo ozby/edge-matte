@@ -37,11 +37,11 @@ function run(command: string, commandArgs: string[], env: NodeJS.ProcessEnv = pr
 
 if (!skipBuild) {
   console.log("\n▶ Building workspace…\n");
-  run("pnpm", ["run", "build"]);
+  run("bun", ["run", "build"]);
 }
 
 console.log("\n▶ Verifying shared deploy contract…\n");
-run("pnpm", ["run", "verify:deploy-contract"]);
+run("bun", ["run", "verify:deploy-contract"]);
 
 if (!process.env.CLOUDFLARE_API_TOKEN) {
   throw new Error(
@@ -50,15 +50,7 @@ if (!process.env.CLOUDFLARE_API_TOKEN) {
 }
 
 console.log("\n▶ Deploying Worker to production via the shared Webpresso secret surface…\n");
-run("pnpm", [
-  "--filter",
-  "@edge-matte/worker",
-  "exec",
-  "wrangler",
-  "deploy",
-  "--env",
-  "production",
-]);
+run("bun", ["--cwd", "apps/workers", "run", "wrangler", "deploy", "--env", "production"]);
 
 if (skipSmoke) {
   console.log(`\n✅ Deploy finished (smoke skipped). Verify: ${PRODUCTION_URL}/health\n`);
@@ -70,13 +62,13 @@ run("bash", ["infra/src/deploy/wait-for-http.sh", `${PRODUCTION_URL}/health`, "2
 run("bash", ["infra/src/deploy/wait-for-http.sh", `${PRODUCTION_URL}/`, "12", "5"]);
 
 console.log("\n▶ production-smoke e2e…\n");
-run("pnpm", ["--dir", "apps/e2e", "run", "e2e:run", "--", "--suite", "production-smoke"], {
+run("bun", ["--cwd", "apps/e2e", "run", "e2e:run", "--", "--suite", "production-smoke"], {
   ...process.env,
   E2E_RUN_PRODUCTION: "1",
 });
 
 console.log("\n▶ production-journey e2e…\n");
-run("pnpm", ["--dir", "apps/e2e", "run", "e2e:run", "--", "--suite", "production-journey"], {
+run("bun", ["--cwd", "apps/e2e", "run", "e2e:run", "--", "--suite", "production-journey"], {
   ...process.env,
   E2E_RUN_PRODUCTION: "1",
 });

@@ -17,11 +17,11 @@ await ensureClientDist();
 await writeFile(portFile, `${baseUrl}\n`, "utf8");
 
 const child = spawn(
-  "pnpm",
+  "bun",
   [
-    "--filter",
-    "@edge-matte/worker",
-    "exec",
+    "--cwd",
+    "apps/workers",
+    "run",
     "wrangler",
     "dev",
     "--local",
