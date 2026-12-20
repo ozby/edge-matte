@@ -36,7 +36,7 @@ import {
 
 const root = findRepoRoot(import.meta.dirname);
 
-void test("workflow governance directory exists", () => {
+test("workflow governance directory exists", () => {
   const workflows = listWorkflowFiles(root);
   assert.ok(
     workflows.length > 0,
@@ -45,7 +45,7 @@ void test("workflow governance directory exists", () => {
   assert.ok(workflows.includes(PR_CI_WORKFLOW), `expected PR CI workflow at ${PR_CI_WORKFLOW}`);
 });
 
-void test("all workflow action uses references are pinned to full commit SHAs", () => {
+test("all workflow action uses references are pinned to full commit SHAs", () => {
   const workflows = listWorkflowFiles(root);
   assert.ok(workflows.length > 0, "expected at least one workflow to validate");
 
@@ -58,7 +58,7 @@ void test("all workflow action uses references are pinned to full commit SHAs", 
   }
 });
 
-void test("workflow governance has CODEOWNERS coverage and self-protection", () => {
+test("workflow governance has CODEOWNERS coverage and self-protection", () => {
   const codeowners = readCodeowners(root);
   assert.equal(codeowners.exists, true, `${CODEOWNERS_WORKFLOW_GOVERNANCE_PATH} must exist`);
 
@@ -70,7 +70,7 @@ void test("workflow governance has CODEOWNERS coverage and self-protection", () 
   );
 });
 
-void test("PR CI workflow triggers on pull_request", () => {
+test("PR CI workflow triggers on pull_request", () => {
   const workflow = readWorkflow(root, PR_CI_WORKFLOW);
   assert.equal(workflow.exists, true, `${PR_CI_WORKFLOW} must exist`);
   assert.match(
@@ -80,7 +80,7 @@ void test("PR CI workflow triggers on pull_request", () => {
   );
 });
 
-void test("PR CI workflow includes quality gates, build, docs checks, and dry-run deploy", () => {
+test("PR CI workflow includes quality gates, build, docs checks, and dry-run deploy", () => {
   const workflow = readWorkflow(root, PR_CI_WORKFLOW);
   assert.equal(workflow.exists, true, `${PR_CI_WORKFLOW} must exist`);
 
@@ -91,7 +91,7 @@ void test("PR CI workflow includes quality gates, build, docs checks, and dry-ru
   assert.equal(missing.length, 0, formatMissingExpectations(missing, PR_CI_WORKFLOW));
 });
 
-void test("production deploy workflow exists for release-gated production path", () => {
+test("production deploy workflow exists for release-gated production path", () => {
   const workflow = readWorkflow(root, PRODUCTION_DEPLOY_WORKFLOW);
   assert.equal(
     workflow.exists,
@@ -100,7 +100,7 @@ void test("production deploy workflow exists for release-gated production path",
   );
 });
 
-void test("preview deploy workflow exists for main and PR preview lanes", () => {
+test("preview deploy workflow exists for main and PR preview lanes", () => {
   const workflow = readWorkflow(root, PREVIEW_DEPLOY_WORKFLOW);
   assert.equal(
     workflow.exists,
@@ -109,7 +109,7 @@ void test("preview deploy workflow exists for main and PR preview lanes", () => 
   );
 });
 
-void test("preview deploy workflow deploys main and PR previews with PR cleanup", () => {
+test("preview deploy workflow deploys main and PR previews with PR cleanup", () => {
   const workflow = readWorkflow(root, PREVIEW_DEPLOY_WORKFLOW);
   assert.equal(workflow.exists, true, `${PREVIEW_DEPLOY_WORKFLOW} must exist`);
 
@@ -127,7 +127,7 @@ void test("preview deploy workflow deploys main and PR previews with PR cleanup"
   );
 });
 
-void test("production deploy workflow serializes deploys and runs smoke verification", () => {
+test("production deploy workflow serializes deploys and runs smoke verification", () => {
   const workflow = readWorkflow(root, PRODUCTION_DEPLOY_WORKFLOW);
   assert.equal(workflow.exists, true, `${PRODUCTION_DEPLOY_WORKFLOW} must exist`);
 
@@ -145,7 +145,7 @@ void test("production deploy workflow serializes deploys and runs smoke verifica
   );
 });
 
-void test("production deploy workflow targets the architecture production domain", () => {
+test("production deploy workflow targets the architecture production domain", () => {
   const workflow = readWorkflow(root, PRODUCTION_DEPLOY_WORKFLOW);
   assert.equal(workflow.exists, true, `${PRODUCTION_DEPLOY_WORKFLOW} must exist`);
   assert.match(
@@ -155,7 +155,7 @@ void test("production deploy workflow targets the architecture production domain
   );
 });
 
-void test("wait-for-http supports optional access auth and rejects non-2xx responses", () => {
+test("wait-for-http supports optional access auth and rejects non-2xx responses", () => {
   const script = readWorkflow(root, WAIT_FOR_HTTP_SCRIPT);
   assert.equal(script.exists, true, `${WAIT_FOR_HTTP_SCRIPT} must exist`);
 
@@ -163,7 +163,7 @@ void test("wait-for-http supports optional access auth and rejects non-2xx respo
   assert.equal(missing.length, 0, formatMissingExpectations(missing, WAIT_FOR_HTTP_SCRIPT));
 });
 
-void test("local deploy script requires shared secret-surface invocation and keeps truthful smoke suites", () => {
+test("local deploy script requires shared secret-surface invocation and keeps truthful smoke suites", () => {
   const script = readWorkflow(root, DEPLOY_PRODUCTION_SCRIPT);
   assert.equal(script.exists, true, `${DEPLOY_PRODUCTION_SCRIPT} must exist`);
 
@@ -171,7 +171,7 @@ void test("local deploy script requires shared secret-surface invocation and kee
   assert.equal(missing.length, 0, formatMissingExpectations(missing, DEPLOY_PRODUCTION_SCRIPT));
 });
 
-void test("preview deploy script renders preview-main and preview-pr workers without production env deploys", () => {
+test("preview deploy script renders preview-main and preview-pr workers without production env deploys", () => {
   const script = readWorkflow(root, DEPLOY_PREVIEW_SCRIPT);
   assert.equal(script.exists, true, `${DEPLOY_PREVIEW_SCRIPT} must exist`);
 

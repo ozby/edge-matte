@@ -47,7 +47,7 @@ function runVerifier(cwd: string) {
   return spawnSync("bun", [SCRIPT], { cwd, encoding: "utf8" });
 }
 
-void test("verify-deploy-contract fails when env.production name drifts even if top-level name is unchanged", () => {
+test("verify-deploy-contract fails when env.production name drifts even if top-level name is unchanged", () => {
   const dir = mkdtempSync(join(tmpdir(), "edge-matte-deploy-contract-"));
   writeBaseRepo(
     dir,
@@ -75,7 +75,7 @@ void test("verify-deploy-contract fails when env.production name drifts even if 
   rmSync(dir, { recursive: true, force: true });
 });
 
-void test("verify-deploy-contract passes when env.production keeps the stable worker name", () => {
+test("verify-deploy-contract passes when env.production keeps the stable worker name", () => {
   const dir = mkdtempSync(join(tmpdir(), "edge-matte-deploy-contract-"));
   writeBaseRepo(
     dir,
@@ -100,7 +100,7 @@ void test("verify-deploy-contract passes when env.production keeps the stable wo
   rmSync(dir, { recursive: true, force: true });
 });
 
-void test("verify-deploy-contract also passes when invoked from the infra directory", () => {
+test("verify-deploy-contract also passes when invoked from the infra directory", () => {
   const dir = mkdtempSync(join(tmpdir(), "edge-matte-deploy-contract-"));
   writeBaseRepo(
     dir,
@@ -125,7 +125,7 @@ void test("verify-deploy-contract also passes when invoked from the infra direct
   rmSync(dir, { recursive: true, force: true });
 });
 
-void test("verify-deploy-contract requires version_pr metadata to carry a semver releaseVersion", () => {
+test("verify-deploy-contract requires version_pr metadata to carry a semver releaseVersion", () => {
   const dir = mkdtempSync(join(tmpdir(), "edge-matte-deploy-contract-"));
   writeBaseRepo(
     dir,
@@ -156,7 +156,7 @@ void test("verify-deploy-contract requires version_pr metadata to carry a semver
   rmSync(dir, { recursive: true, force: true });
 });
 
-void test("verify-deploy-contract accepts version_pr metadata with a semver releaseVersion", () => {
+test("verify-deploy-contract accepts version_pr metadata with a semver releaseVersion", () => {
   const dir = mkdtempSync(join(tmpdir(), "edge-matte-deploy-contract-"));
   writeBaseRepo(
     dir,
@@ -187,7 +187,7 @@ void test("verify-deploy-contract accepts version_pr metadata with a semver rele
   rmSync(dir, { recursive: true, force: true });
 });
 
-void test("verify-deploy-contract fails closed when a Durable Object migration asks for gradual rollout", () => {
+test("verify-deploy-contract fails closed when a Durable Object migration asks for gradual rollout", () => {
   const dir = mkdtempSync(join(tmpdir(), "edge-matte-deploy-contract-"));
   writeBaseRepo(
     dir,
