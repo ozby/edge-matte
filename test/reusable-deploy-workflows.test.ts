@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import test from "node:test";
+import { test } from "vitest";
 
 const repoRoot = process.cwd();
 function readRepoFile(path: string): string {
@@ -94,6 +94,7 @@ void test("CI workflow exposes wp-check as the branch-protection-facing quality 
 
   assert.match(workflow, /\n  wp-check:\n/u);
   assert.match(workflow, /name:\s*wp-check/u);
+  assert.match(workflow, /vp install --frozen-lockfile\n +- run: bun audit --audit-level=low\n/u);
   assert.doesNotMatch(workflow, /\n  check:\n/u);
 });
 

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { findRepoRoot } from "#scripts/lib/find-repo-root.ts";
 
 const root = findRepoRoot(import.meta.dirname);

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { webpressoDeployAdapter } from "#infra-deploy/webpresso-deploy-adapter";
 
 void test("production dry-run uses wrangler without credentials", () => {

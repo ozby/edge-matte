@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { findRepoRoot } from "#scripts/lib/find-repo-root.ts";
 
 const root = findRepoRoot(import.meta.dirname);
@@ -62,7 +62,7 @@ void test("root command surface keeps vp as substrate while routing quality work
   assert.equal(pkg.scripts.lint, "wp lint");
   assert.equal(
     pkg.scripts.test,
-    'vp run --filter @edge-matte/client test && vp run --filter @edge-matte/e2e test && vp run --filter @edge-matte/worker test && vp run --filter @edge-matte/infra test && node --test "test/**/*.test.ts"',
+    "wp test && vp run --filter @edge-matte/client test && vp run --filter @edge-matte/e2e test && vp run --filter @edge-matte/worker test && vp run --filter @edge-matte/infra test",
   );
   assert.equal(pkg.scripts.typecheck, "vp run check-types");
   assert.equal(pkg.scripts["build:review"], "vp run --filter @edge-matte/client build");

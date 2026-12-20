@@ -22,7 +22,7 @@ jobs:
       id-token: write
     uses: webpresso/github-actions/.github/workflows/webpresso-security.yml@2a50e99fa1e28b78ac8186a6ec8b5f6c58ddf56b
     with:
-      wp_version: "0.0.27"
+      wp_version: "0.0.32"
       wp_auth: none
       install_command: vp install --frozen-lockfile
       security_command: vp exec secretlint "**/*"

@@ -1,7 +1,7 @@
 import { readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { findRepoRoot } from "#scripts/lib/find-repo-root.ts";
 
@@ -31,10 +31,6 @@ void test("root package.json keeps vp for recursive build and wp for quality lan
     [
       "check-types",
       "wp typecheck --package edge-matte --package @edge-matte/client --package @edge-matte/e2e --package @edge-matte/worker --package @edge-matte/infra",
-    ],
-    [
-      "test",
-      'vp run --filter @edge-matte/client test && vp run --filter @edge-matte/e2e test && vp run --filter @edge-matte/worker test && vp run --filter @edge-matte/infra test && node --test "test/**/*.test.ts"',
     ],
     ["e2e", "wp e2e"],
   ]) {

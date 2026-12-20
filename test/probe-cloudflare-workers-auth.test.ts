@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { probeWorkersServiceAuth } from "#infra-deploy/probe-cloudflare-workers-auth";
 
 void test("probe rejects Cloudflare auth error (code 10000)", async () => {

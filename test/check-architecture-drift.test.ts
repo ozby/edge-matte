@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import test from "node:test";
+import { test } from "vitest";
 import { findRepoRoot } from "#scripts/lib/find-repo-root.ts";
 
 const repoRoot = findRepoRoot(import.meta.dirname);

@@ -6,7 +6,7 @@
  * deploy workflow match docs/architecture.md and
  * blueprints/completed/2026-05-27-edge-matte-infra-and-release.md.
  */
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { findRepoRoot } from "#scripts/lib/find-repo-root.ts";
 import {
