@@ -19,8 +19,6 @@ await writeFile(portFile, `${baseUrl}\n`, "utf8");
 const child = spawn(
   "bun",
   [
-    "--cwd",
-    "apps/workers",
     "run",
     "wrangler",
     "dev",
@@ -39,7 +37,7 @@ const child = spawn(
   {
     stdio: "inherit",
     env: process.env,
-    cwd: repoRoot,
+    cwd: join(repoRoot, "apps", "workers"),
   },
 );
 
