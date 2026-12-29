@@ -13,7 +13,7 @@ Run it in every fresh worktree before the first commit; `wp worktree new` hydrat
 The Webpresso catalog is the source of truth for generated agent surfaces; `wp`
 owns the end-user command surface.
 
-- Host CLIs (`codex`, `claude`, `opencode`, `agy`) live on `PATH`; add-on: `wp install oh-my opencode` (`openagent`); WP scopes use `wp update`.
+- Host CLIs live on `PATH` (see `.agent/rules/supported-agent-clis.md`); add-on: `wp install oh-my opencode` (`openagent`); WP scopes use `wp update`.
 - `wp setup` repairs the managed `.gitignore` block for regenerated surfaces.
 - Keep `@webpresso/app-config` as the only local Webpresso config package.
 - `.agent/rules/` is authoritative policy: read the rule matching your task.
@@ -24,7 +24,7 @@ Codex routing instruction surface:
 <wp_instruction_surface host="codex" artifact="AGENTS.md" source="wp_routing">
 <host_contract>
 <native_tool_families>blueprint, quality, pr-workflow, review, session-memory, tool-discovery, worktree, ultragoal</native_tool_families>
-<cli_discovery>Core stays in MCP; CLI ops (qa, e2e, rust-check, bench, ultragoal, conversation, agent, coordinator, release-progress, release-readiness, session, delivery, sandbox, gain) run via wp cmd [--json]. Discover: wp help --json or tool_surface(surface='cli', query='...').</cli_discovery>
+<cli_discovery>CLI: `wp help --json`, then `wp &lt;command&gt; --help`. MCP: filter `tool_surface` by family/query; print matched names only, then request one exact schema. Blueprint: one slug; summary, revision ID, task states; evidence/reviews on demand. No full descriptors.</cli_discovery>
 <stdout_noop>No-op hooks write {} on stdout; durable guidance belongs in AGENTS.md.</stdout_noop>
 <lifecycle_notes>
 <note>Codex reads repository instruction files for durable guidance.</note>
@@ -55,6 +55,7 @@ Catalog-owned surfaces:
 
 - Command routing is `wp`, then `vp`, then `bun`; use each only when the prior facade has no equivalent.
 - Prefer repo scripts/wrappers over ad-hoc commands.
+- From a workspace parent, use `git -C "$repo" ls-files` and `rg -g '*.ts' pattern "$repo/src"` for the chosen checkout.
 - Repo hook/tool denial: switch to the named facade/lifecycle; do not retry raw.
 - Reuse nearby patterns; apply DRY, SOLID, YAGNI, and KISS.
 - No hardcoded relative paths in executable code or config; derive from an explicit absolute anchor.
@@ -83,100 +84,12 @@ Explain rationale, tradeoffs, and verification. Commit, push and open PRs withou
 
 ## Repo-specific customizations
 
-The following repo-specific architecture and quality contract was preserved from
-this repository's pre-generated AGENTS.md. Content inside this block is preserved
-verbatim across `wp sync` runs.
-
-## Edge-matte architecture contract
-
-### Command routing (hard rule)
-
-Prefer `wp`, then `vp`, then `pnpm`. Use `vp` only when `wp` has no
-equivalent, and raw `pnpm` only when neither facade can perform the operation.
-All documentation, instructions, scripts, and workflow examples must follow
-this hierarchy without exception.
-
-# Operating Contract
-
-This repo treats architecture as a **living contract**, not a one-off design
-artifact.
-
-## Architecture source of truth
-
-Authoritative order for architecture decisions:
-
-1. `docs/architecture.md`
-2. `docs/architecture.contract.json`
-3. active blueprints in the platform blueprint store
-4. supporting research under `docs/research/`
-
-If these disagree, update them in the same change.
-
-## Required blueprint linkage
-
-Every active blueprint must:
-
-- link `docs/architecture.md`
-- link `docs/architecture.contract.json`
-- stay consistent with the current deployment target: `edge-matte.ozby.dev`
-
-If a blueprint changes runtime topology, ports/adapters, deployment shape,
-storage boundaries, queue strategy, state machine, or public contract, it must
-contain these sections:
-
-- `## Architecture before`
-- `## Architecture after`
-
-Do not mark architecture-changing work ready without both sections.
-
-## Architecture drift enforcement
-
-Before claiming completion on architecture, blueprint, deployment, or boundary
-changes:
-
-```bash
-wp audit architecture-drift --root .
-```
-
-## DRY / SOLID / KISS
-
-- Keep one pure pipeline core.
-- Add ports only at real side-effect boundaries.
-- Reuse Webpresso quality rails instead of bespoke wrappers.
-- Prefer deleting duplication over adding abstraction.
-- Never use hardcoded relative filesystem paths in executable code or config.
-  Use absolute paths derived from an explicit anchor (repo root finder, package
-  root finder, or runtime-provided absolute base path).
-
-## Quality surface
-
-Use the Webpresso app (`wp`) for tests, formatting, linting, and QA when the app is
-scaffolded:
-
-- `vp` for package scripts
-- `wp` for setup/audits
-- `wp_*` MCP tools first when available; otherwise use the canonical `wp` / `vp` surface
-
-Do not invent parallel local QA workflows when `wp` already owns the lane.
-
-## Secret-handling policy
-
-- Never create or persist files like `.dev.vars` / `.dev.vars.example` or
-  `.env` / `.env.*` (except `.env.example`); keep secrets only in platform
-  secret stores and documented secret management paths.
-- Do not write provider keys, tokens, or credentials to disk.
-- Webpresso tooling (`wp`, `vp`, `wp audit`) is expected on `PATH` via a
-  global install — not as a repo-local npm dependency.
-
-Enforced checks:
-
-- Pre-commit runs `wp audit secrets-policy`, `wp audit absolute-path-policy --root .`,
-  `wp audit secrets-config`, and `wp audit secret-provider-quarantine`
-  via `.husky/pre-commit`.
-- `wp run verify:secrets` runs the policy verifier and committed secrets metadata validation.
-- Agents should prefer the shared `wp_audit(kind=absolute-path-policy)` / `wp audit absolute-path-policy --root .` surface.
-- `verify:paths` remains a package-script wrapper, but agents should prefer `wp_audit(kind=absolute-path-policy)` / `wp audit absolute-path-policy --root .` directly.
-- `wp run audit:secret-provider-quarantine` enforces provider-neutral secret execution.
+- **Architecture SSOT order:** `docs/architecture.md` > `docs/architecture.contract.json` > active blueprints > `docs/research/`. Update disagreements in the same change.
+- **Blueprint linkage:** Active blueprints link `docs/architecture.md` and `docs/architecture.contract.json`, target `edge-matte.ozby.dev`, and include `## Architecture before` / `## Architecture after` when changing runtime topology, ports/adapters, deployment shape, storage boundaries, queue strategy, state machine, or public contract.
+- **Architecture drift:** Run `wp audit architecture-drift --root .` before claiming completion on architecture, blueprint, deployment, or boundary changes.
+- **Design:** Keep one pure pipeline core; add ports only at real side-effect boundaries.
+- **Enforced checks:** `.husky/pre-commit` runs `wp audit secrets-policy`, `wp audit absolute-path-policy --root .`, `wp audit secrets-config`, and `wp audit secret-provider-quarantine`. Also use `wp run verify:secrets`, `verify:paths` (prefer `wp audit absolute-path-policy --root .`), and `wp run audit:secret-provider-quarantine`.
+- **Tooling:** `wp`, `vp`, and `wp audit` are expected globally on `PATH` (not as repo-local npm dependencies).
 
 <!-- <<< user-owned (repo-customizations) -->
 
